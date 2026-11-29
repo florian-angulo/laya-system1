@@ -1,0 +1,99 @@
+# Laya System 1
+
+**Calibrated Non-Autoregressive Routing, Privacy Gating, and Sub-15ms Inference for Frugal Agentic Workflows**
+
+- **Author:** Florian Angulo (Independent Researcher, PhD)
+- **Code & Benchmark License:** `GNU AGPL-3.0-or-later` (see [LICENSE](LICENSE))
+- **Synthetic Dataset License:** `CC BY-SA 4.0` (see [DATA_LICENSE](DATA_LICENSE))
+
+> **Scope & Reproducibility Boundary:** This repository contains exclusively the generic non-autoregressive System 1 routing engine, three-way safety/privacy policy, LBFGS temperature calibration, synthetic FR/EN group-disjoint evaluation benchmark, and reproducible ONNX Runtime CUDA vs. PyTorch `bf16` SDPA profiling scripts. No personal, employer, or client data is included.
+
+---
+
+## Architecture Overview
+
+Laya System 1 replaces autoregressive LLM-based routing with a single forward pass of a bidirectional multilingual encoder (`mmBERT-base` / ModernBERT-compatible, **0 generated tokens**) equipped with multi-task heads:
+
+- `route`: categorical routing target (`direct_chat`, `local_search`, `code_edit`, `web_browse`, `local_private`, `reject_injection`)
+- `agent_mode`: execution mode (`direct`, `tool_use`, `subagent`, `workflow`)
+- `complexity`: continuous complexity score in `[0.0, 3.0]`
+- `is_sensitive`: binary privacy/PII/secret probability
+- `prompt_injection`: binary prompt-injection probability
+
+### Three-Way Decision Policy
+
+1. **`reject_injection`**: immediate rejection when `prompt_injection >= 0.50` or a deterministic injection guard fires.
+2. **`block_cloud`**: strict local confinement when `is_sensitive >= 0.55` or a generic deterministic secret/PII pattern matches.
+3. **`auto_accept` / `escalate`**: accept the predicted route when calibrated confidence `>= 0.72`; otherwise escalate to a higher-tier planner.
+
+### Prefix-Cache Invariance
+
+The router runs **exactly `1×` per new user turn** and **`0×` inside intra-turn tool-calling loops**, preserving 100% of KV-cache prefix hits across multi-step tool executions.
+
+---
+
+## Repository Layout
+
+```text
+laya-system1-paper/
+├── LICENSE
+├── DATA_LICENSE
+├── pyproject.toml
+├── src/laya_system1/
+│   ├── __init__.py
+│   ├── policy.py          # Three-way decision policy & generic deterministic guards
+│   ├── calibration.py     # LBFGS temperature scaling & ECE / MCE / Brier / NLL metrics
+│   └── model.py           # Multi-task non-autoregressive encoder & ONNX export helper
+├── scripts/
+│   ├── generate_synthetic_dataset.py   # Deterministic FR/EN group-disjoint generator
+│   ├── benchmark_inference.py          # ONNX Runtime CUDA vs PyTorch bf16 SDPA + LBFGS ECE
+│   └── check_public_boundary.py        # Public/private boundary & hygiene check
+├── data/synthetic_fr_en/
+│   ├── train.jsonl
+│   ├── cal.jsonl
+│   ├── test.jsonl
+│   └── dataset_card.json
+└── tests/
+    └── test_dataset_and_calibration.py
+```
+
+---
+
+## Quick Start
+
+### 1. Regenerate the Synthetic FR/EN Group-Disjoint Dataset
+
+```bash
+uv run --extra dev python scripts/generate_synthetic_dataset.py
+```
+
+### 2. Run Unit Tests & Public-Boundary Check
+
+```bash
+uv run --extra dev pytest -q
+uv run --extra dev python scripts/check_public_boundary.py
+```
+
+### 3. Run the Reproducible Benchmark (ONNX Runtime vs PyTorch + LBFGS Calibration)
+
+**Synthetic / CPU-compatible dry run (zero external model download required):**
+
+```bash
+uv run --extra benchmark python scripts/benchmark_inference.py \
+  --synthetic-backbone \
+  --seq-lengths 128 256 512 1024 \
+  --warmup 5 --runs 20 \
+  --output results/benchmark_synthetic.json
+```
+
+**Full CUDA benchmark (`sm89` RTX 4070 Laptop 8 GB or any CUDA GPU) with an existing HuggingFace / local checkpoint and ONNX export:**
+
+```bash
+uv run --extra benchmark python scripts/benchmark_inference.py \
+  --model-dir /path/to/encoder-checkpoint \
+  --onnx-path /path/to/model.onnx \
+  --device cuda \
+  --seq-lengths 128 256 512 1024 2048 \
+  --warmup 30 --runs 100 \
+  --output results/benchmark_cuda_sm89.json
+```

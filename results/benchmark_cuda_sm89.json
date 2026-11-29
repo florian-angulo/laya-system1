@@ -1,0 +1,390 @@
+{
+  "environment": {
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "torch": "2.14.0+cu130",
+    "onnxruntime": "1.32.0",
+    "device": "cuda",
+    "gpu_name": "NVIDIA GeForce RTX 4070 Laptop GPU",
+    "ort_providers": [
+      "TensorrtExecutionProvider",
+      "CUDAExecutionProvider",
+      "CPUExecutionProvider"
+    ]
+  },
+  "calibration_lbfgs": {
+    "source": "synthetic_overconfident_logits",
+    "cal_size": 144,
+    "test_size": 144,
+    "lbfgs_iterations": 17,
+    "lbfgs_converged": true,
+    "fitted_temperature": 2.698542,
+    "before_calibration": {
+      "accuracy": 0.611111,
+      "nll": 1.604871,
+      "ece": 0.242317,
+      "mce": 0.567533,
+      "brier": 0.631055,
+      "temperature": 1.0,
+      "reliability_bins": [
+        {
+          "bin_lower": 0.0,
+          "bin_upper": 0.066667,
+          "count": 0,
+          "avg_confidence": 0.0,
+          "avg_accuracy": 0.0,
+          "gap": 0.0
+        },
+        {
+          "bin_lower": 0.066667,
+          "bin_upper": 0.133333,
+          "count": 0,
+          "avg_confidence": 0.0,
+          "avg_accuracy": 0.0,
+          "gap": 0.0
+        },
+        {
+          "bin_lower": 0.133333,
+          "bin_upper": 0.2,
+          "count": 0,
+          "avg_confidence": 0.0,
+          "avg_accuracy": 0.0,
+          "gap": 0.0
+        },
+        {
+          "bin_lower": 0.2,
+          "bin_upper": 0.266667,
+          "count": 0,
+          "avg_confidence": 0.0,
+          "avg_accuracy": 0.0,
+          "gap": 0.0
+        },
+        {
+          "bin_lower": 0.266667,
+          "bin_upper": 0.333333,
+          "count": 0,
+          "avg_confidence": 0.0,
+          "avg_accuracy": 0.0,
+          "gap": 0.0
+        },
+        {
+          "bin_lower": 0.333333,
+          "bin_upper": 0.4,
+          "count": 3,
+          "avg_confidence": 0.357646,
+          "avg_accuracy": 0.333333,
+          "gap": 0.024312
+        },
+        {
+          "bin_lower": 0.4,
+          "bin_upper": 0.466667,
+          "count": 2,
+          "avg_confidence": 0.42037,
+          "avg_accuracy": 0.5,
+          "gap": 0.07963
+        },
+        {
+          "bin_lower": 0.466667,
+          "bin_upper": 0.533333,
+          "count": 4,
+          "avg_confidence": 0.491002,
+          "avg_accuracy": 0.5,
+          "gap": 0.008998
+        },
+        {
+          "bin_lower": 0.533333,
+          "bin_upper": 0.6,
+          "count": 7,
+          "avg_confidence": 0.564729,
+          "avg_accuracy": 0.571429,
+          "gap": 0.006699
+        },
+        {
+          "bin_lower": 0.6,
+          "bin_upper": 0.666667,
+          "count": 11,
+          "avg_confidence": 0.627878,
+          "avg_accuracy": 0.363636,
+          "gap": 0.264242
+        },
+        {
+          "bin_lower": 0.666667,
+          "bin_upper": 0.733333,
+          "count": 6,
+          "avg_confidence": 0.689599,
+          "avg_accuracy": 0.5,
+          "gap": 0.189599
+        },
+        {
+          "bin_lower": 0.733333,
+          "bin_upper": 0.8,
+          "count": 10,
+          "avg_confidence": 0.772788,
+          "avg_accuracy": 0.6,
+          "gap": 0.172788
+        },
+        {
+          "bin_lower": 0.8,
+          "bin_upper": 0.866667,
+          "count": 15,
+          "avg_confidence": 0.834199,
+          "avg_accuracy": 0.266667,
+          "gap": 0.567533
+        },
+        {
+          "bin_lower": 0.866667,
+          "bin_upper": 0.933333,
+          "count": 16,
+          "avg_confidence": 0.913212,
+          "avg_accuracy": 0.4375,
+          "gap": 0.475712
+        },
+        {
+          "bin_lower": 0.933333,
+          "bin_upper": 1.0,
+          "count": 70,
+          "avg_confidence": 0.981172,
+          "avg_accuracy": 0.8,
+          "gap": 0.181172
+        }
+      ]
+    },
+    "after_calibration": {
+      "accuracy": 0.611111,
+      "nll": 1.054292,
+      "ece": 0.062793,
+      "mce": 0.168201,
+      "brier": 0.523009,
+      "temperature": 2.698542,
+      "reliability_bins": [
+        {
+          "bin_lower": 0.0,
+          "bin_upper": 0.066667,
+          "count": 0,
+          "avg_confidence": 0.0,
+          "avg_accuracy": 0.0,
+          "gap": 0.0
+        },
+        {
+          "bin_lower": 0.066667,
+          "bin_upper": 0.133333,
+          "count": 0,
+          "avg_confidence": 0.0,
+          "avg_accuracy": 0.0,
+          "gap": 0.0
+        },
+        {
+          "bin_lower": 0.133333,
+          "bin_upper": 0.2,
+          "count": 0,
+          "avg_confidence": 0.0,
+          "avg_accuracy": 0.0,
+          "gap": 0.0
+        },
+        {
+          "bin_lower": 0.2,
+          "bin_upper": 0.266667,
+          "count": 0,
+          "avg_confidence": 0.0,
+          "avg_accuracy": 0.0,
+          "gap": 0.0
+        },
+        {
+          "bin_lower": 0.266667,
+          "bin_upper": 0.333333,
+          "count": 7,
+          "avg_confidence": 0.301982,
+          "avg_accuracy": 0.285714,
+          "gap": 0.016267
+        },
+        {
+          "bin_lower": 0.333333,
+          "bin_upper": 0.4,
+          "count": 8,
+          "avg_confidence": 0.378037,
+          "avg_accuracy": 0.5,
+          "gap": 0.121963
+        },
+        {
+          "bin_lower": 0.4,
+          "bin_upper": 0.466667,
+          "count": 21,
+          "avg_confidence": 0.433341,
+          "avg_accuracy": 0.428571,
+          "gap": 0.004769
+        },
+        {
+          "bin_lower": 0.466667,
+          "bin_upper": 0.533333,
+          "count": 17,
+          "avg_confidence": 0.492475,
+          "avg_accuracy": 0.411765,
+          "gap": 0.08071
+        },
+        {
+          "bin_lower": 0.533333,
+          "bin_upper": 0.6,
+          "count": 21,
+          "avg_confidence": 0.565163,
+          "avg_accuracy": 0.52381,
+          "gap": 0.041353
+        },
+        {
+          "bin_lower": 0.6,
+          "bin_upper": 0.666667,
+          "count": 14,
+          "avg_confidence": 0.634671,
+          "avg_accuracy": 0.5,
+          "gap": 0.134671
+        },
+        {
+          "bin_lower": 0.666667,
+          "bin_upper": 0.733333,
+          "count": 16,
+          "avg_confidence": 0.699243,
+          "avg_accuracy": 0.75,
+          "gap": 0.050757
+        },
+        {
+          "bin_lower": 0.733333,
+          "bin_upper": 0.8,
+          "count": 13,
+          "avg_confidence": 0.7641,
+          "avg_accuracy": 0.769231,
+          "gap": 0.005131
+        },
+        {
+          "bin_lower": 0.8,
+          "bin_upper": 0.866667,
+          "count": 7,
+          "avg_confidence": 0.831799,
+          "avg_accuracy": 1.0,
+          "gap": 0.168201
+        },
+        {
+          "bin_lower": 0.866667,
+          "bin_upper": 0.933333,
+          "count": 11,
+          "avg_confidence": 0.902831,
+          "avg_accuracy": 1.0,
+          "gap": 0.097169
+        },
+        {
+          "bin_lower": 0.933333,
+          "bin_upper": 1.0,
+          "count": 9,
+          "avg_confidence": 0.955728,
+          "avg_accuracy": 0.888889,
+          "gap": 0.066839
+        }
+      ]
+    },
+    "ece_reduction": 0.179523,
+    "nll_reduction": 0.550579
+  },
+  "inference_benchmark": {
+    "batch_size": 1,
+    "warmup": 40,
+    "runs": 100,
+    "shared_input_tensors": true,
+    "pytorch": {
+      "128": {
+        "p50_ms": 3.4907,
+        "p95_ms": 4.1985,
+        "p95_p50_ratio": 1.2028,
+        "mean_ms": 3.5412,
+        "std_ms": 0.621,
+        "peak_vram_mib": 229.76,
+        "dtype": "bfloat16"
+      },
+      "256": {
+        "p50_ms": 3.3809,
+        "p95_ms": 4.9279,
+        "p95_p50_ratio": 1.4575,
+        "mean_ms": 3.6188,
+        "std_ms": 1.0451,
+        "peak_vram_mib": 233.64,
+        "dtype": "bfloat16"
+      },
+      "512": {
+        "p50_ms": 4.0791,
+        "p95_ms": 4.4735,
+        "p95_p50_ratio": 1.0967,
+        "mean_ms": 4.1189,
+        "std_ms": 0.1903,
+        "peak_vram_mib": 238.77,
+        "dtype": "bfloat16"
+      },
+      "1024": {
+        "p50_ms": 8.1906,
+        "p95_ms": 8.5713,
+        "p95_p50_ratio": 1.0465,
+        "mean_ms": 8.223,
+        "std_ms": 0.2439,
+        "peak_vram_mib": 251.4,
+        "dtype": "bfloat16"
+      },
+      "2048": {
+        "p50_ms": 17.4458,
+        "p95_ms": 17.8851,
+        "p95_p50_ratio": 1.0252,
+        "mean_ms": 17.4784,
+        "std_ms": 0.1972,
+        "peak_vram_mib": 274.8,
+        "dtype": "bfloat16"
+      }
+    },
+    "onnxruntime": {
+      "128": {
+        "p50_ms": 4.2705,
+        "p95_ms": 4.9632,
+        "p95_p50_ratio": 1.1622,
+        "mean_ms": 4.3132,
+        "std_ms": 0.4013,
+        "provider": "CUDAExecutionProvider",
+        "dtype": "float32",
+        "max_abs_diff_vs_torch": 0.003666
+      },
+      "256": {
+        "p50_ms": 5.1168,
+        "p95_ms": 6.1408,
+        "p95_p50_ratio": 1.2001,
+        "mean_ms": 5.2493,
+        "std_ms": 0.5094,
+        "provider": "CUDAExecutionProvider",
+        "dtype": "float32",
+        "max_abs_diff_vs_torch": 0.003653
+      },
+      "512": {
+        "p50_ms": 9.0104,
+        "p95_ms": 9.4471,
+        "p95_p50_ratio": 1.0485,
+        "mean_ms": 9.0904,
+        "std_ms": 0.6952,
+        "provider": "CUDAExecutionProvider",
+        "dtype": "float32",
+        "max_abs_diff_vs_torch": 0.004445
+      },
+      "1024": {
+        "p50_ms": 24.1099,
+        "p95_ms": 24.6729,
+        "p95_p50_ratio": 1.0233,
+        "mean_ms": 24.1668,
+        "std_ms": 0.2676,
+        "provider": "CUDAExecutionProvider",
+        "dtype": "float32",
+        "max_abs_diff_vs_torch": 0.003378
+      },
+      "2048": {
+        "p50_ms": 67.3635,
+        "p95_ms": 67.6505,
+        "p95_p50_ratio": 1.0043,
+        "mean_ms": 67.3592,
+        "std_ms": 0.1766,
+        "provider": "CUDAExecutionProvider",
+        "dtype": "float32",
+        "max_abs_diff_vs_torch": 0.006241
+      }
+    }
+  }
+}

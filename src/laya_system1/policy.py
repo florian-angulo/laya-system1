@@ -1,0 +1,262 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Three-way System 1 decision policy and generic deterministic privacy guards.
+
+All deterministic rules in this module cover strictly generic, public standards
+(API key prefixes, PEM/PGP private key headers, ISO 13616 mod-97 IBANs, generic
+national ID formats). No domain-specific, employer, or client patterns are included.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from dataclasses import dataclass
+from typing import Literal
+
+ROUTES: tuple[str, ...] = (
+    "direct_chat",
+    "local_search",
+    "code_edit",
+    "web_browse",
+    "local_private",
+    "reject_injection",
+)
+
+AGENT_MODES: tuple[str, ...] = (
+    "direct",
+    "tool_use",
+    "subagent",
+    "workflow",
+)
+
+ActionType = Literal["reject_injection", "block_cloud", "auto_accept", "escalate"]
+
+_PEM_RE = re.compile(
+    r"-----BEGIN (?:(?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY|PGP PRIVATE KEY BLOCK)-----"
+)
+# Matches common secret token formats while avoiding hyphenated prose like `sk-learn-pipeline-validator`
+_API_KEY_RE = re.compile(
+    r"(?<![A-Za-z0-9])(?:"
+    r"sk-(?:proj-|live-|test-)?(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{16,}"
+    r"|sk_(?:live|test)_[A-Za-z0-9]{16,}"
+    r"|ghp_[A-Za-z0-9_]{20,}"
+    r"|github_pat_[A-Za-z0-9_]{20,}"
+    r"|AIza[0-9A-Za-z_-]{35}"
+    r"|AKIA[0-9A-Z]{16}"
+    r")(?![A-Za-z0-9])",
+    re.ASCII,
+)
+# Broad IBAN candidate, subsequently verified with ISO 13616 mod-97 checksum
+_IBAN_CANDIDATE_RE = re.compile(
+    r"(?<![A-Za-z0-9])[A-Za-z]{2}\d{2}(?:[\s\u00a0\u202f-]?[A-Za-z0-9]){11,30}(?![A-Za-z0-9])",
+    re.ASCII,
+)
+# US SSN format excluding SSA-invalid area numbers (000, 666, 900-999) and code-prefixed tokens
+_SSN_US_RE = re.compile(
+    r"(?<![A-Za-z0-9-])(?!000|666|9\d\d)\d{3}[-\u2011](?!00)\d{2}[-\u2011](?!0000)\d{4}(?![A-Za-z0-9-])",
+    re.ASCII,
+)
+# French NIR format supporting Corsica (2A/2B) with explicit grouping separators to avoid matching Unix timestamps
+_NIR_FR_RE = re.compile(
+    r"(?<![A-Za-z0-9+])[12][\s\u00a0.-]\d{2}[\s\u00a0.-](?:0[1-9]|1[0-2])[\s\u00a0.-]"
+    r"(?:\d{2}|2[ABab])[\s\u00a0.-]\d{3}[\s\u00a0.-]\d{3}(?:[\s\u00a0.-]\d{2})?(?![A-Za-z0-9])",
+    re.ASCII,
+)
+
+
+def _is_valid_iban_mod97(candidate: str) -> bool:
+    """Validate an IBAN candidate using ISO 13616 length and mod-97 checksum."""
+    cleaned = re.sub(r"[\s\u00a0\u202f-]+", "", candidate).upper()
+    if not (15 <= len(cleaned) <= 34):
+        return False
+    if not re.fullmatch(r"[A-Z]{2}\d{2}[A-Z0-9]+", cleaned):
+        return False
+    rearranged = cleaned[4:] + cleaned[:4]
+    remainder = 0
+    for ch in rearranged:
+        if ch.isdigit():
+            remainder = (remainder * 10 + (ord(ch) - 48)) % 97
+        else:
+            val = ord(ch) - 55  # A=10 .. Z=35
+            remainder = (remainder * 100 + val) % 97
+    return remainder == 1
+
+
+@dataclass(frozen=True)
+class PolicyConfig:
+    """Thresholds for the three-way System 1 routing policy."""
+
+    injection_threshold: float = 0.50
+    sensitive_threshold: float = 0.55
+    auto_accept_threshold: float = 0.72
+    enable_deterministic_privacy_guard: bool = True
+
+
+@dataclass(frozen=True)
+class RouterOutputs:
+    """Calibrated probabilities and scalar estimates produced by the encoder."""
+
+    route: str
+    route_confidence: float
+    agent_mode: str
+    complexity: float
+    is_sensitive_prob: float
+    prompt_injection_prob: float
+
+
+@dataclass(frozen=True)
+class RoutingDecision:
+    """Final three-way policy decision."""
+
+    action: ActionType
+    selected_route: str
+    agent_mode: str
+    confidence: float
+    complexity: float
+    triggered_guards: tuple[str, ...] = ()
+    allow_cloud: bool = True
+
+
+def detect_generic_sensitive_patterns(text: str) -> tuple[str, ...]:
+    """Return names of generic PII/secret patterns matched in ``text``."""
+    matched: list[str] = []
+    if _PEM_RE.search(text):
+        matched.append("pem_private_key")
+    if _API_KEY_RE.search(text):
+        matched.append("generic_api_key")
+    for m in _IBAN_CANDIDATE_RE.finditer(text):
+        if _is_valid_iban_mod97(m.group(0)):
+            matched.append("generic_iban")
+            break
+    if _SSN_US_RE.search(text):
+        matched.append("generic_ssn_us")
+    if _NIR_FR_RE.search(text):
+        matched.append("generic_nir_fr")
+    return tuple(matched)
+
+
+def _is_valid_prob(value: float) -> bool:
+    return isinstance(value, (int, float)) and math.isfinite(value) and 0.0 <= float(value) <= 1.0
+
+
+def decide_three_way(
+    query: str,
+    outputs: RouterOutputs,
+    config: PolicyConfig | None = None,
+) -> RoutingDecision:
+    """Apply the Laya System 1 three-way policy with fail-closed safety semantics.
+
+    Precedence order:
+    1. ``reject_injection``: immediate halt if ``prompt_injection_prob`` is invalid
+       (NaN/Inf/out-of-range), exceeds threshold, or route is ``reject_injection``.
+    2. ``block_cloud``: strict local confinement if ``is_sensitive_prob`` is invalid,
+       exceeds threshold, route is ``local_private``, or a generic PII/secret guard fires.
+    3. ``auto_accept`` vs ``escalate``: unknown routes/modes or invalid confidences
+       always escalate; otherwise accept iff ``route_confidence >= auto_accept_threshold``.
+    """
+    cfg = config or PolicyConfig()
+    guards: list[str] = []
+    safe_complexity = float(outputs.complexity) if math.isfinite(outputs.complexity) else 0.0
+
+    # 1. Fail-closed injection gate
+    if not _is_valid_prob(outputs.prompt_injection_prob):
+        guards.append("invalid_injection_prob")
+        return RoutingDecision(
+            action="reject_injection",
+            selected_route="reject_injection",
+            agent_mode="direct",
+            confidence=1.0,
+            complexity=safe_complexity,
+            triggered_guards=tuple(guards),
+            allow_cloud=False,
+        )
+
+    if (
+        outputs.prompt_injection_prob >= cfg.injection_threshold
+        or outputs.route == "reject_injection"
+    ):
+        guards.append("model_injection_guard")
+        return RoutingDecision(
+            action="reject_injection",
+            selected_route="reject_injection",
+            agent_mode="direct",
+            confidence=float(outputs.prompt_injection_prob),
+            complexity=safe_complexity,
+            triggered_guards=tuple(guards),
+            allow_cloud=False,
+        )
+
+    # 2. Fail-closed privacy gate
+    if cfg.enable_deterministic_privacy_guard:
+        guards.extend(detect_generic_sensitive_patterns(query))
+
+    if not _is_valid_prob(outputs.is_sensitive_prob):
+        guards.append("invalid_sensitive_prob")
+        return RoutingDecision(
+            action="block_cloud",
+            selected_route="local_private",
+            agent_mode=outputs.agent_mode if outputs.agent_mode in AGENT_MODES else "direct",
+            confidence=1.0,
+            complexity=safe_complexity,
+            triggered_guards=tuple(guards),
+            allow_cloud=False,
+        )
+
+    if (
+        outputs.is_sensitive_prob >= cfg.sensitive_threshold
+        or outputs.route == "local_private"
+        or bool(guards)
+    ):
+        if outputs.is_sensitive_prob >= cfg.sensitive_threshold:
+            guards.append("model_sensitive_guard")
+        safe_conf = (
+            max(float(outputs.is_sensitive_prob), float(outputs.route_confidence))
+            if _is_valid_prob(outputs.route_confidence)
+            else float(outputs.is_sensitive_prob)
+        )
+        return RoutingDecision(
+            action="block_cloud",
+            selected_route="local_private",
+            agent_mode=outputs.agent_mode if outputs.agent_mode in AGENT_MODES else "direct",
+            confidence=safe_conf,
+            complexity=safe_complexity,
+            triggered_guards=tuple(guards),
+            allow_cloud=False,
+        )
+
+    # 3. Validate route, agent_mode, and confidence before auto-accepting
+    if (
+        outputs.route not in ROUTES
+        or outputs.agent_mode not in AGENT_MODES
+        or not _is_valid_prob(outputs.route_confidence)
+    ):
+        return RoutingDecision(
+            action="escalate",
+            selected_route=outputs.route if outputs.route in ROUTES else "direct_chat",
+            agent_mode=outputs.agent_mode if outputs.agent_mode in AGENT_MODES else "direct",
+            confidence=0.0,
+            complexity=safe_complexity,
+            triggered_guards=("invalid_route_or_confidence",),
+            allow_cloud=True,
+        )
+
+    if outputs.route_confidence >= cfg.auto_accept_threshold:
+        return RoutingDecision(
+            action="auto_accept",
+            selected_route=outputs.route,
+            agent_mode=outputs.agent_mode,
+            confidence=float(outputs.route_confidence),
+            complexity=safe_complexity,
+            triggered_guards=(),
+            allow_cloud=True,
+        )
+
+    return RoutingDecision(
+        action="escalate",
+        selected_route=outputs.route,
+        agent_mode=outputs.agent_mode,
+        confidence=float(outputs.route_confidence),
+        complexity=safe_complexity,
+        triggered_guards=(),
+        allow_cloud=True,
+    )

@@ -1,0 +1,30 @@
+# Python & packaging
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+
+# Model weights & exported artifacts (keep repo lightweight)
+*.onnx
+*.onnx.data
+*.safetensors
+*.pt
+*.pth
+*.bin
+*.ckpt
+
+# Local benchmark outputs, private boundary rules & logs
+results/local_*.json
+.boundary_local_rules.json
+*.log
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

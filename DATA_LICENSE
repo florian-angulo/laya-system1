@@ -1,0 +1,11 @@
+Dataset License — CC BY-SA 4.0
+
+The synthetic FR/EN evaluation dataset under `data/synthetic_fr_en/` is licensed
+under the Creative Commons Attribution-ShareAlike 4.0 International License
+(SPDX-License-Identifier: CC-BY-SA-4.0).
+
+Full license text: https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+All source code, scripts, and benchmark tooling in this repository are licensed
+under the GNU Affero General Public License v3.0 or later
+(SPDX-License-Identifier: AGPL-3.0-or-later). See `LICENSE`.
