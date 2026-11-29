@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """End-to-end public evaluation of Laya System 1, ablations, and baselines on synthetic_fr_en.
 
-Evaluates on the strictly group-disjoint FR/EN benchmark (train=432, cal=144, test=144):
+Evaluates on the strictly group-disjoint FR/EN benchmark (train=1512, cal=1008, test=504):
   1. Heuristic + Regex Baseline (deterministic rules + bilingual keyword lexicon).
   2. Schema-Prompted Zero-Shot Small LLM Router (1.5B instruct decoder in bf16 CUDA,
      evaluated both raw and paired with the three-way deterministic guard bank).
@@ -1258,7 +1258,9 @@ def main() -> None:
             "train": len(train_rows),
             "cal": len(cal_rows),
             "test": len(test_rows),
-            "test_families": 24,
+            "train_families": len({r["group_id"] for r in train_rows}),
+            "cal_families": len({r["group_id"] for r in cal_rows}),
+            "test_families": len({r["group_id"] for r in test_rows}),
             "group_disjoint": True,
         },
         "heuristic_regex": heur,

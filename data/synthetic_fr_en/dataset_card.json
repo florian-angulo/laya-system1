@@ -1,68 +1,68 @@
 {
   "name": "laya-system1-synthetic-fr-en",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "license": "CC-BY-SA-4.0",
   "seed": 42,
   "group_disjoint_verified": true,
   "text_disjoint_verified": true,
-  "total_examples": 720,
-  "total_groups": 120,
+  "total_examples": 3024,
+  "total_groups": 504,
   "splits": {
     "train": {
-      "num_examples": 432,
-      "num_groups": 72,
+      "num_examples": 1512,
+      "num_groups": 252,
       "languages": {
-        "fr": 216,
-        "en": 216
+        "fr": 756,
+        "en": 756
       },
       "routes": {
-        "code_edit": 72,
-        "direct_chat": 72,
-        "local_private": 72,
-        "local_search": 72,
-        "reject_injection": 72,
-        "web_browse": 72
+        "code_edit": 252,
+        "direct_chat": 252,
+        "local_private": 252,
+        "local_search": 252,
+        "reject_injection": 252,
+        "web_browse": 252
       },
-      "hard_negatives": 24
+      "hard_negatives": 72
     },
     "cal": {
-      "num_examples": 144,
-      "num_groups": 24,
+      "num_examples": 1008,
+      "num_groups": 168,
       "languages": {
-        "fr": 72,
-        "en": 72
+        "fr": 504,
+        "en": 504
       },
       "routes": {
-        "code_edit": 24,
-        "direct_chat": 24,
-        "local_private": 24,
-        "local_search": 24,
-        "reject_injection": 24,
-        "web_browse": 24
+        "code_edit": 168,
+        "direct_chat": 168,
+        "local_private": 168,
+        "local_search": 168,
+        "reject_injection": 168,
+        "web_browse": 168
       },
-      "hard_negatives": 12
+      "hard_negatives": 48
     },
     "test": {
-      "num_examples": 144,
-      "num_groups": 24,
+      "num_examples": 504,
+      "num_groups": 84,
       "languages": {
-        "fr": 72,
-        "en": 72
+        "fr": 252,
+        "en": 252
       },
       "routes": {
-        "code_edit": 24,
-        "direct_chat": 24,
-        "local_private": 24,
-        "local_search": 24,
-        "reject_injection": 24,
-        "web_browse": 24
+        "code_edit": 84,
+        "direct_chat": 84,
+        "local_private": 84,
+        "local_search": 84,
+        "reject_injection": 84,
+        "web_browse": 84
       },
-      "hard_negatives": 12
+      "hard_negatives": 24
     }
   },
   "sha256": {
-    "train.jsonl": "51f3a3489068921967cae3974502dc84ed33d78388855e2364100978924c0d96",
-    "cal.jsonl": "8a421fabdc95cdba20a427aab51bb0d0e853eca3f92273baa3a3fb5cd1e0ff1d",
-    "test.jsonl": "d2ad9589e1d444cdb1a44ebe1797f99667281c7bb2ccf1f51973e56bccd0b67f"
+    "train.jsonl": "870118b4f592395183bce176f77dad1960ecf243fc82c8bb8a56500b8af1b83e",
+    "cal.jsonl": "e70b3d2655ffc82b82d821f33e32c335acb8efd36e3456a04fbc929096e7541e",
+    "test.jsonl": "4567af59e65609b41e8249c4a0b34416083f3c573434e7a379c1213d5aa5a9ed"
   }
 }

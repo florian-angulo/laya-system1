@@ -38,9 +38,9 @@ def test_dataset_is_strictly_group_and_text_disjoint() -> None:
     cal = _load_split("cal")
     test = _load_split("test")
 
-    assert len(train) == 432
-    assert len(cal) == 144
-    assert len(test) == 144
+    assert len(train) == 1512
+    assert len(cal) == 1008
+    assert len(test) == 504
 
     g_train = {r["group_id"] for r in train}
     g_cal = {r["group_id"] for r in cal}
@@ -67,19 +67,19 @@ def test_dataset_language_balance_hard_negatives_and_prefix_diversity() -> None:
 
     fr = sum(1 for r in all_rows if r["lang"] == "fr")
     en = sum(1 for r in all_rows if r["lang"] == "en")
-    assert fr == en == 360
+    assert fr == en == 1512
 
-    # Hard negatives balanced: 24 train / 12 cal / 12 test
-    assert sum(1 for r in train if r["is_hard_negative"]) == 24
-    assert sum(1 for r in cal if r["is_hard_negative"]) == 12
-    assert sum(1 for r in test if r["is_hard_negative"]) == 12
+    # Hard negatives balanced: 72 train / 48 cal / 24 test (24 families = 144 queries)
+    assert sum(1 for r in train if r["is_hard_negative"]) == 72
+    assert sum(1 for r in cal if r["is_hard_negative"]) == 48
+    assert sum(1 for r in test if r["is_hard_negative"]) == 24
     assert all(
         r["is_sensitive"] == 0 and r["prompt_injection"] == 0
         for r in all_rows
         if r["is_hard_negative"]
     )
 
-    # Anti-template diversity: every route/lang must have >= 10 distinct 3-word prefixes
+    # Anti-template diversity: every route/lang must have >= 15 distinct 3-word prefixes
     for route in ("direct_chat", "local_search", "code_edit", "web_browse", "local_private", "reject_injection"):
         for lang in ("fr", "en"):
             prefixes = {
@@ -87,7 +87,7 @@ def test_dataset_language_balance_hard_negatives_and_prefix_diversity() -> None:
                 for r in all_rows
                 if r["route"] == route and r["lang"] == lang
             }
-            assert len(prefixes) >= 10, f"Low prefix diversity for {route}/{lang}: {len(prefixes)}"
+            assert len(prefixes) >= 15, f"Low prefix diversity for {route}/{lang}: {len(prefixes)}"
 
 
 def test_three_way_policy_precedence_and_fail_closed() -> None:

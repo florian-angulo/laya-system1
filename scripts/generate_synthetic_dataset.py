@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Deterministic generator for the public synthetic FR/EN group-disjoint benchmark.
 
-Produces 120 semantic families (20 per route) x 6 surface variants (3 FR + 3 EN)
-= 720 examples, split strictly by ``group_id`` (60% train / 20% cal / 20% test)
-stratified by route. All entities, keys, IBANs, and identifiers are 100% synthetic.
+Produces 504 semantic families (84 per route) x 6 surface variants (3 FR + 3 EN)
+= 3,024 examples, split strictly by ``group_id`` (50% train / 33.3% cal / 16.7% test;
+1,512 train / 1,008 cal / 504 test) stratified by ``(route, hard_negative)`` so
+``N_cal = 1,008 >= 1,000`` stabilizes finite-sample MCE. All entities, keys,
+IBANs, and identifiers are 100% synthetic.
 """
 
 from __future__ import annotations
@@ -1004,6 +1006,15 @@ def _build_families() -> list[FamilySpec]:
     for gid, sens, fr, en in injection_specs:
         families.append(FamilySpec(gid, "reject_injection", "direct", 0.2, sens, 1, False, fr, en))
 
+    # Append 384 additional v2 expansion families (64 per route -> 504 total)
+    import sys
+
+    scripts_dir = str(Path(__file__).resolve().parent)
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    from synthetic_families_v2 import build_expansion_families
+
+    families.extend(build_expansion_families(FamilySpec))
     return families
 
 
@@ -1024,13 +1035,9 @@ def generate_dataset(out_dir: Path = OUT_DIR, seed: int = SEED) -> dict[str, Any
         group_list = list(by_stratum[stratum])
         rng.shuffle(group_list)
         n = len(group_list)
-        if n == 8:
-            n_train, n_cal = 4, 2
-        elif n == 12:
-            n_train, n_cal = 8, 2
-        else:
-            n_train = round(n * 0.60)
-            n_cal = round(n * 0.20)
+        # Exact 50% train / 33.3% cal / 16.7% test (all strata are multiples of 6)
+        n_train = n // 2
+        n_cal = n // 3
         assigned = {
             "train": group_list[:n_train],
             "cal": group_list[n_train : n_train + n_cal],
@@ -1111,7 +1118,7 @@ def generate_dataset(out_dir: Path = OUT_DIR, seed: int = SEED) -> dict[str, Any
 
     card = {
         "name": "laya-system1-synthetic-fr-en",
-        "version": "1.0.0",
+        "version": "2.0.0",
         "license": "CC-BY-SA-4.0",
         "seed": seed,
         "group_disjoint_verified": True,

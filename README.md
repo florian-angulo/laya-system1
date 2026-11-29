@@ -49,9 +49,11 @@ laya-system1-paper/
 │   ├── calibration.py      # LBFGS temperature scaling & ECE / MCE / Brier / NLL metrics
 │   └── model.py            # Multi-task non-autoregressive encoder & ONNX export helper
 ├── scripts/
-│   ├── generate_synthetic_dataset.py   # Deterministic FR/EN group-disjoint generator
+│   ├── generate_synthetic_dataset.py   # Deterministic FR/EN group-disjoint generator (3,024 queries)
+│   ├── synthetic_families_v2.py        # 384 v2 semantic expansion families (504 families total)
 │   ├── benchmark_inference.py          # ONNX Runtime CUDA vs PyTorch bf16 SDPA + LBFGS ECE
 │   ├── evaluate_public_baselines.py    # Multi-seed ablation & heuristic/LLM/encoder evaluation
+│   ├── build_release_archives.py       # Clean-room arXiv & JOSS tarball bundler (dist/)
 │   └── check_public_boundary.py        # Public/private boundary & hygiene check
 ├── paper/
 │   ├── main.tex                        # Preprint LaTeX manuscript
