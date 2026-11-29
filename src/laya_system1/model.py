@@ -74,9 +74,21 @@ def build_multitask_router(
             return route_logits, mode_logits, complexity, sensitive_logit, injection_logit
 
     if model_dir is not None:
-        from transformers import AutoModel
+        from transformers import AutoConfig, AutoModel
 
-        hf_encoder = AutoModel.from_pretrained(str(model_dir), trust_remote_code=False)
+        mdir = Path(model_dir)
+        if (mdir / "encoder" / "config.json").is_file() and (mdir / "model.safetensors").is_file():
+            from safetensors.torch import load_file
+
+            hf_cfg = AutoConfig.from_pretrained(str(mdir / "encoder"), trust_remote_code=False)
+            hf_encoder = AutoModel.from_config(hf_cfg)
+            raw_sd = load_file(str(mdir / "model.safetensors"))
+            enc_sd = {
+                k[len("encoder.") :]: v for k, v in raw_sd.items() if k.startswith("encoder.")
+            }
+            hf_encoder.load_state_dict(enc_sd, strict=True)
+        else:
+            hf_encoder = AutoModel.from_pretrained(str(mdir), trust_remote_code=False)
         hidden_size = int(getattr(hf_encoder.config, "hidden_size", cfg.hidden_size))
         return MultiTaskRouter(hf_encoder, hidden_size=hidden_size, is_hf=True)
 

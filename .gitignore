@@ -23,6 +23,15 @@ results/local_*.json
 .boundary_local_rules.json
 *.log
 
+# LaTeX build artifacts
+paper/*.pdf
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.out
+paper/*.toc
+paper/*.synctex.gz
+
 # OS & editor
 .DS_Store
 Thumbs.db

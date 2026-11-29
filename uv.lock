@@ -298,6 +298,7 @@ dependencies = [
 benchmark = [
     { name = "onnx" },
     { name = "onnxruntime" },
+    { name = "safetensors" },
     { name = "torch" },
     { name = "transformers" },
 ]
@@ -313,6 +314,7 @@ requires-dist = [
     { name = "onnxruntime", marker = "extra == 'benchmark'", specifier = ">=1.20" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.6" },
+    { name = "safetensors", marker = "extra == 'benchmark'", specifier = ">=0.4" },
     { name = "scipy", specifier = ">=1.13,<2" },
     { name = "torch", marker = "extra == 'benchmark'", specifier = ">=2.4" },
     { name = "transformers", marker = "extra == 'benchmark'", specifier = ">=4.48" },

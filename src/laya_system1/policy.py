@@ -136,7 +136,12 @@ def detect_generic_sensitive_patterns(text: str) -> tuple[str, ...]:
 
 
 def _is_valid_prob(value: float) -> bool:
-    return isinstance(value, (int, float)) and math.isfinite(value) and 0.0 <= float(value) <= 1.0
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+        and 0.0 <= float(value) <= 1.0
+    )
 
 
 def decide_three_way(

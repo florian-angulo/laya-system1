@@ -79,8 +79,8 @@ def test_dataset_language_balance_hard_negatives_and_prefix_diversity() -> None:
         if r["is_hard_negative"]
     )
 
-    # Anti-template diversity: each route/lang must have >= 10 distinct 3-word prefixes
-    for route in ("local_search", "code_edit", "web_browse"):
+    # Anti-template diversity: every route/lang must have >= 10 distinct 3-word prefixes
+    for route in ("direct_chat", "local_search", "code_edit", "web_browse", "local_private", "reject_injection"):
         for lang in ("fr", "en"):
             prefixes = {
                 " ".join(r["text"].lower().split()[:3])
@@ -193,6 +193,8 @@ def test_calibration_handles_extreme_logits_and_rejects_invalid_inputs() -> None
         softmax(np.array([[1.0, 2.0]]), temperature=math.nan)
     with pytest.raises(ValueError):
         expected_calibration_error(np.array([[0.5, 0.5]]), np.array([0]), n_bins=0)
+    with pytest.raises(ValueError):
+        expected_calibration_error(np.array([[0.5, 0.5]]), np.array([0]), n_bins=True)  # type: ignore[arg-type]
     with pytest.raises(ValueError):
         compute_calibration_metrics(np.empty((0, 6)), np.empty((0,), dtype=np.int64))
     with pytest.raises(ValueError):

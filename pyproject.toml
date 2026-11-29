@@ -19,6 +19,7 @@ dev = [
 benchmark = [
     "torch>=2.4",
     "transformers>=4.48",
+    "safetensors>=0.4",
     "onnx>=1.17",
     "onnxruntime>=1.20",
 ]

@@ -83,7 +83,7 @@ def expected_calibration_error(
 
     Uses uniform confidence intervals over ``[0, 1]`` following Guo et al. (2017).
     """
-    if not isinstance(n_bins, int) or n_bins < 1:
+    if not isinstance(n_bins, int) or isinstance(n_bins, bool) or n_bins < 1:
         raise ValueError(f"n_bins must be an integer >= 1, got {n_bins!r}")
     p = np.asarray(probs, dtype=np.float64)
     y = np.asarray(labels, dtype=np.int64)

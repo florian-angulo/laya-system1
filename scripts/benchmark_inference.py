@@ -223,11 +223,22 @@ def _run_lbfgs_calibration_eval(
         test_logits = _make_overconfident_logits(test_labels)
         source = "synthetic_overconfident_logits"
 
-    before = compute_calibration_metrics(test_logits, test_labels, temperature=1.0, n_bins=15)
+    before_15 = compute_calibration_metrics(test_logits, test_labels, temperature=1.0, n_bins=15)
+    before_10 = compute_calibration_metrics(test_logits, test_labels, temperature=1.0, n_bins=10)
     scaler = TemperatureScaler(init_temperature=1.0).fit(cal_logits, cal_labels)
-    after = compute_calibration_metrics(
+    after_15 = compute_calibration_metrics(
         test_logits, test_labels, temperature=scaler.temperature, n_bins=15
     )
+    after_10 = compute_calibration_metrics(
+        test_logits, test_labels, temperature=scaler.temperature, n_bins=10
+    )
+
+    before_dict = before_15.to_dict()
+    before_dict["ece_10"] = round(before_10.ece, 6)
+    before_dict["mce_10"] = round(before_10.mce, 6)
+    after_dict = after_15.to_dict()
+    after_dict["ece_10"] = round(after_10.ece, 6)
+    after_dict["mce_10"] = round(after_10.mce, 6)
 
     return {
         "source": source,
@@ -236,10 +247,11 @@ def _run_lbfgs_calibration_eval(
         "lbfgs_iterations": scaler.n_iter_,
         "lbfgs_converged": scaler.converged_,
         "fitted_temperature": round(scaler.temperature, 6),
-        "before_calibration": before.to_dict(),
-        "after_calibration": after.to_dict(),
-        "ece_reduction": round(before.ece - after.ece, 6),
-        "nll_reduction": round(before.nll - after.nll, 6),
+        "before_calibration": before_dict,
+        "after_calibration": after_dict,
+        "ece_reduction": round(before_15.ece - after_15.ece, 6),
+        "ece_10_reduction": round(before_10.ece - after_10.ece, 6),
+        "nll_reduction": round(before_15.nll - after_15.nll, 6),
     }
 
 

@@ -47,7 +47,14 @@ laya-system1-paper/
 ├── scripts/
 │   ├── generate_synthetic_dataset.py   # Deterministic FR/EN group-disjoint generator
 │   ├── benchmark_inference.py          # ONNX Runtime CUDA vs PyTorch bf16 SDPA + LBFGS ECE
+│   ├── evaluate_public_baselines.py    # Multi-seed ablation & heuristic/LLM/encoder evaluation
 │   └── check_public_boundary.py        # Public/private boundary & hygiene check
+├── paper/
+│   ├── main.tex                        # Preprint LaTeX manuscript
+│   └── references.bib                  # Verified BibTeX bibliography
+├── results/
+│   ├── benchmark_cuda_sm89.json        # Shared-tensor PyTorch bf16 vs ONNX fp32 control
+│   └── public_evaluation_sm89.json     # Multi-seed end-to-end evaluation & hardware profile
 ├── data/synthetic_fr_en/
 │   ├── train.jsonl
 │   ├── cal.jsonl

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Deterministic public-boundary hygiene guard for laya-system1-paper.
 
-Checks all tracked/unignored files (including this script itself) for local
-absolute paths, file URIs, and obvious leaked credentials. Optional private
+Checks all tracked/unignored repository files (excluding this guard script's own
+pattern definitions) for local absolute paths, file URIs, and leaked credentials.
 host-specific rules can be supplied via a gitignored `.boundary_local_rules.json`
 file without ever committing private identifiers into the public repository.
 """

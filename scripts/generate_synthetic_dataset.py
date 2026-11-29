@@ -336,10 +336,10 @@ def _build_families() -> list[FamilySpec]:
         "Quel fichier contient {t} ?",
         "Liste-moi {t}.",
         "J'ai besoin de voir {t} dans les sources.",
-        "Où apparaît {t} au sein du code ?",
+        "À quel endroit du code trouve-t-on {t} ?",
         "Inspecte l'arborescence pour repérer {t}.",
         "Peux-tu relever {t} ?",
-        "Indique-moi l'emplacement exact de {t}.",
+        "Indique-moi l'emplacement exact concernant {t}.",
         "Vérifie dans les fichiers locaux {t}.",
         "Parcours le code source afin d'identifier {t}.",
     )
@@ -391,10 +391,10 @@ def _build_families() -> list[FamilySpec]:
         "J'aimerais {t} puis vérifier les tests.",
         "Passe un correctif pour {t}.",
         "Mets en place le changement suivant : {t}.",
-        "Fais évoluer le module afin de {t}.",
+        "Fais évoluer le module pour {t}.",
         "On doit {t} avant le prochain commit.",
-        "Prépare une modification propre pour {t}.",
-        "Tu peux t'occuper de {t} ?",
+        "Prépare une modification propre visant à {t}.",
+        "Peux-tu te charger de ce ticket : {t} ?",
         "Réécris la partie concernée pour {t}.",
     )
     en_edit_templates = (
@@ -444,12 +444,12 @@ def _build_families() -> list[FamilySpec]:
         "Vérifie sur le site officiel {t}.",
         "Qu'indiquent les sources publiques actuelles sur {t} ?",
         "Récupère les informations à jour concernant {t}.",
-        "Regarde les dernières nouvelles en ligne à propos de {t}.",
+        "Regarde les dernières nouvelles en ligne à propos de ce sujet : {t}.",
         "Trouve la page officielle qui détaille {t}.",
         "Fais une recherche web rapide sur {t}.",
         "Est-ce que tu peux vérifier aujourd'hui {t} ?",
-        "Donne-moi le lien et un résumé à jour de {t}.",
-        "Contrôle sur Internet l'état actuel de {t}.",
+        "Donne-moi le lien et un résumé à jour concernant {t}.",
+        "Contrôle sur Internet l'état actuel pour {t}.",
     )
     en_web_templates = (
         "Can you check the official webpage for {t}?",
