@@ -187,3 +187,16 @@ def export_router_to_onnx(
         dynamo=False,
     )
     return out
+
+
+def convert_onnx_to_fp16(input_onnx_path: str | Path, output_onnx_path: str | Path) -> Path:
+    """Convert an exported FP32 ONNX graph to FP16 while preserving I/O tensor types."""
+    import onnx
+    from onnxruntime.transformers.float16 import convert_float_to_float16
+
+    out = Path(output_onnx_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    model_fp32 = onnx.load(str(input_onnx_path))
+    model_fp16 = convert_float_to_float16(model_fp32, keep_io_types=True)
+    onnx.save(model_fp16, str(out))
+    return out

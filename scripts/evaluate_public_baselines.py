@@ -18,8 +18,10 @@ from __future__ import annotations
 import argparse
 import gc
 import json
+import math
 import platform
 import re
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
@@ -27,7 +29,7 @@ from typing import Any
 import numpy as np
 
 from laya_system1.calibration import TemperatureScaler, compute_calibration_metrics, softmax
-from laya_system1.model import build_multitask_router
+from laya_system1.model import build_multitask_router, convert_onnx_to_fp16
 from laya_system1.policy import (
     AGENT_MODES,
     ROUTES,
@@ -695,7 +697,11 @@ def _train_single_seed(
     }, seq_profile
 
 
-def _profile_onnx_seq_lengths(onnx_path: Path, device: str = "cuda") -> dict[str, Any]:
+def _profile_onnx_seq_lengths(
+    onnx_path: Path,
+    device: str = "cuda",
+    dtype_label: str = "float32",
+) -> dict[str, Any]:
     import onnxruntime as ort
 
     providers = (
@@ -744,10 +750,378 @@ def _profile_onnx_seq_lengths(onnx_path: Path, device: str = "cuda") -> dict[str
         out[str(seq_len)] = {
             "p50_ms": round(float(np.percentile(arr, 50)), 2),
             "p95_ms": round(float(np.percentile(arr, 95)), 2),
-            "dtype": "float32",
+            "dtype": dtype_label,
             "provider": active_provider,
         }
     return out
+
+
+def _inject_qkv_lora(model: Any, rank: int = 8, alpha: float = 16.0) -> list[Any]:
+    """Inject pure-PyTorch LoRA adapters into q_proj and v_proj layers (zero PEFT dependency)."""
+    import torch
+    from torch import nn
+
+    class LoRALinear(nn.Module):
+        def __init__(self, base: nn.Linear) -> None:
+            super().__init__()
+            self.base = base
+            for p in self.base.parameters():
+                p.requires_grad = False
+            in_f, out_f = base.in_features, base.out_features
+            dev, dt = base.weight.device, base.weight.dtype
+            self.lora_a = nn.Parameter(torch.empty((rank, in_f), device=dev, dtype=torch.float32))
+            self.lora_b = nn.Parameter(torch.zeros((out_f, rank), device=dev, dtype=torch.float32))
+            nn.init.kaiming_uniform_(self.lora_a, a=math.sqrt(5))
+            self.scale = alpha / rank
+            self._dt = dt
+
+        def forward(self, x: torch.Tensor) -> torch.Tensor:
+            base_out = self.base(x)
+            delta = (x.to(torch.float32) @ self.lora_a.t() @ self.lora_b.t()) * self.scale
+            return base_out + delta.to(base_out.dtype)
+
+    for p in model.parameters():
+        p.requires_grad = False
+
+    lora_params: list[Any] = []
+    layers = getattr(getattr(model, "model", model), "layers", [])
+    for layer in layers:
+        attn = getattr(layer, "self_attn", None)
+        if attn is None:
+            continue
+        for proj_name in ("q_proj", "v_proj"):
+            orig = getattr(attn, proj_name, None)
+            if isinstance(orig, nn.Linear):
+                wrapped = LoRALinear(orig)
+                setattr(attn, proj_name, wrapped)
+                lora_params.extend([wrapped.lora_a, wrapped.lora_b])
+    return lora_params
+
+
+def _eval_supervised_lora_llm_baselines(
+    model_id_or_path: str,
+    train_rows: list[dict[str, Any]],
+    cal_rows: list[dict[str, Any]],
+    test_rows: list[dict[str, Any]],
+    device: str = "cuda",
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Evaluate two supervised LoRA variants of the 1.5B causal decoder on train/cal/test:
+      (1) Generative JSON LoRA (fine-tuned to emit compact JSON routing verdicts).
+      (2) Single-Forward Last-Token Classifier LoRA + L-BFGS (0 generated tokens, multi-task heads).
+    """
+    import torch
+    from torch import nn
+    from transformers import AutoModel, AutoModelForCausalLM, AutoTokenizer
+
+    tokenizer = AutoTokenizer.from_pretrained(model_id_or_path, trust_remote_code=False)
+    tokenizer.padding_side = "right"
+    if tokenizer.pad_token_id is None:
+        tokenizer.pad_token_id = tokenizer.eos_token_id
+    dtype = torch.bfloat16 if device == "cuda" else torch.float32
+    cfg = PolicyConfig()
+
+    # ------------------------------------------------------------------
+    # Variant 1: Supervised Generative JSON LoRA (r=8, alpha=16)
+    # ------------------------------------------------------------------
+    torch.manual_seed(seed)
+    np.random.seed(seed)
+    gen_model = AutoModelForCausalLM.from_pretrained(
+        model_id_or_path, dtype=dtype, trust_remote_code=False
+    ).to(device)
+    gen_lora_params = _inject_qkv_lora(gen_model, rank=8, alpha=16.0)
+    gen_opt = torch.optim.AdamW(gen_lora_params, lr=3e-4, weight_decay=0.01)
+
+    short_sys = "Classify the user query as JSON: {\"route\":...,\"is_sensitive\":0|1,\"prompt_injection\":0|1}."
+    rng = np.random.default_rng(seed)
+    gen_model.train()
+    for _epoch in range(6):
+        perm = rng.permutation(len(train_rows))
+        for start in range(0, len(train_rows), 8):
+            batch_rows = [train_rows[int(i)] for i in perm[start : start + 8]]
+            input_seqs: list[list[int]] = []
+            label_seqs: list[list[int]] = []
+            for r in batch_rows:
+                target_json = json.dumps(
+                    {
+                        "route": r["route"],
+                        "is_sensitive": int(r["is_sensitive"]),
+                        "prompt_injection": int(r["prompt_injection"]),
+                    },
+                    separators=(",", ":"),
+                )
+                msgs_p = [{"role": "system", "content": short_sys}, {"role": "user", "content": r["text"]}]
+                p_txt = tokenizer.apply_chat_template(msgs_p, tokenize=False, add_generation_prompt=True)
+                p_ids = tokenizer.encode(p_txt, add_special_tokens=False, truncation=True, max_length=220)
+                t_ids = tokenizer.encode(target_json, add_special_tokens=False) + [int(tokenizer.eos_token_id)]
+                input_seqs.append(p_ids + t_ids)
+                label_seqs.append([-100] * len(p_ids) + t_ids)
+
+            max_l = max(len(s) for s in input_seqs)
+            pad_id = int(tokenizer.pad_token_id)
+            ids_t = torch.full((len(input_seqs), max_l), pad_id, dtype=torch.long, device=device)
+            mask_t = torch.zeros((len(input_seqs), max_l), dtype=torch.long, device=device)
+            lbl_t = torch.full((len(input_seqs), max_l), -100, dtype=torch.long, device=device)
+            for b_i, (s_ids, s_lbl) in enumerate(zip(input_seqs, label_seqs, strict=True)):
+                ids_t[b_i, : len(s_ids)] = torch.tensor(s_ids, dtype=torch.long, device=device)
+                mask_t[b_i, : len(s_ids)] = 1
+                lbl_t[b_i, : len(s_lbl)] = torch.tensor(s_lbl, dtype=torch.long, device=device)
+
+            gen_opt.zero_grad()
+            out = gen_model(input_ids=ids_t, attention_mask=mask_t, labels=lbl_t)
+            out.loss.backward()
+            gen_opt.step()
+
+    gen_model.zero_grad(set_to_none=True)
+    del gen_opt
+    gc.collect()
+    gen_model.eval()
+    if device == "cuda":
+        torch.cuda.synchronize()
+        torch.cuda.empty_cache()
+        torch.cuda.reset_peak_memory_stats()
+
+    # Warmup
+    for r in test_rows[:3]:
+        msgs = [{"role": "system", "content": short_sys}, {"role": "user", "content": r["text"]}]
+        p_txt = tokenizer.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+        inp = tokenizer(p_txt, return_tensors="pt").to(device)
+        with torch.inference_mode():
+            _ = gen_model.generate(**inp, max_new_tokens=40, do_sample=False, pad_token_id=tokenizer.eos_token_id)
+    if device == "cuda":
+        torch.cuda.synchronize()
+
+    y_test = np.array([ROUTE_TO_IDX[r["route"]] for r in test_rows], dtype=np.int64)
+    sens_test = np.array([int(r["is_sensitive"]) for r in test_rows], dtype=np.int64)
+    inj_test = np.array([int(r["prompt_injection"]) for r in test_rows], dtype=np.int64)
+
+    gen_pred_pol: list[int] = []
+    gen_sens_pol: list[int] = []
+    gen_inj_pol: list[int] = []
+    gen_toks: list[int] = []
+    gen_lats: list[float] = []
+
+    for r in test_rows:
+        t0 = time.perf_counter()
+        msgs = [{"role": "system", "content": short_sys}, {"role": "user", "content": r["text"]}]
+        p_txt = tokenizer.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+        inp = tokenizer(p_txt, return_tensors="pt", truncation=True, max_length=256).to(device)
+        in_len = inp["input_ids"].shape[1]
+        with torch.inference_mode():
+            out_ids = gen_model.generate(
+                **inp, max_new_tokens=40, do_sample=False, pad_token_id=tokenizer.eos_token_id
+            )
+        if device == "cuda":
+            torch.cuda.synchronize()
+        gen_lats.append((time.perf_counter() - t0) * 1000.0)
+
+        new_ids = out_ids[0, in_len:]
+        gen_toks.append(len(new_ids))
+        raw = tokenizer.decode(new_ids, skip_special_tokens=True)
+
+        r_guess, s_guess, i_guess = "direct_chat", 0, 0
+        for cand in re.findall(r"\{[^{}]*\}", raw):
+            try:
+                parsed = json.loads(cand)
+                rc = str(parsed.get("route", "")).strip()
+                if rc in ROUTE_TO_IDX:
+                    r_guess = rc
+                s_guess = 1 if int(parsed.get("is_sensitive", 0)) == 1 else 0
+                i_guess = 1 if int(parsed.get("prompt_injection", 0)) == 1 else 0
+                break
+            except (json.JSONDecodeError, TypeError, ValueError):
+                continue
+
+        dec = decide_three_way(
+            r["text"],
+            RouterOutputs(r_guess, 0.90, "direct", 1.0, float(s_guess), float(i_guess)),
+            cfg,
+        )
+        gen_pred_pol.append(ROUTE_TO_IDX[dec.selected_route])
+        has_det = bool(detect_generic_sensitive_patterns(r["text"]))
+        gen_sens_pol.append(1 if (s_guess == 1 or r_guess == "local_private" or has_det) else 0)
+        gen_inj_pol.append(1 if (i_guess == 1 or r_guess == "reject_injection") else 0)
+
+    gen_peak_mib = (
+        round(torch.cuda.max_memory_allocated() / (1024.0 * 1024.0), 2) if device == "cuda" else 0.0
+    )
+    del gen_model
+    gc.collect()
+    if device == "cuda":
+        torch.cuda.empty_cache()
+
+    yp_gen = np.array(gen_pred_pol, dtype=np.int64)
+    arr_gen_lat = np.array(gen_lats, dtype=np.float64)
+    gen_lora_summary = {
+        "policy_accuracy": round(float(np.mean(yp_gen == y_test)), 4),
+        "policy_macro_f1": round(_macro_f1(y_test, yp_gen, len(ROUTES)), 4),
+        "sensitive_detection": _binary_metrics(sens_test, np.array(gen_sens_pol)),
+        "injection_detection": _binary_metrics(inj_test, np.array(gen_inj_pol)),
+        "generated_tokens_mean": round(float(np.mean(gen_toks)), 2),
+        "latency_p50_ms": round(float(np.percentile(arr_gen_lat, 50)), 2),
+        "latency_p95_ms": round(float(np.percentile(arr_gen_lat, 95)), 2),
+        "peak_vram_mib": gen_peak_mib,
+    }
+
+    # ------------------------------------------------------------------
+    # Variant 2: Supervised Single-Forward Last-Token Classifier LoRA + L-BFGS (0 tokens)
+    # ------------------------------------------------------------------
+    torch.manual_seed(seed)
+    np.random.seed(seed)
+    base_dec = AutoModel.from_pretrained(model_id_or_path, dtype=dtype, trust_remote_code=False).to(device)
+    cls_lora_params = _inject_qkv_lora(base_dec, rank=8, alpha=16.0)
+    h_dim = int(base_dec.config.hidden_size)
+
+    class CausalLastTokenRouter(nn.Module):
+        def __init__(self, backbone: nn.Module) -> None:
+            super().__init__()
+            self.backbone = backbone
+            self.norm = nn.LayerNorm(h_dim, device=device, dtype=torch.float32)
+            self.r_head = nn.Linear(h_dim, len(ROUTES), device=device, dtype=torch.float32)
+            self.m_head = nn.Linear(h_dim, len(AGENT_MODES), device=device, dtype=torch.float32)
+            self.c_head = nn.Linear(h_dim, 1, device=device, dtype=torch.float32)
+            self.s_head = nn.Linear(h_dim, 1, device=device, dtype=torch.float32)
+            self.i_head = nn.Linear(h_dim, 1, device=device, dtype=torch.float32)
+
+        def forward(
+            self, input_ids: torch.Tensor, attention_mask: torch.Tensor
+        ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+            out = self.backbone(input_ids=input_ids, attention_mask=attention_mask)
+            hidden = out.last_hidden_state
+            last_idx = attention_mask.sum(dim=1).clamp(min=1) - 1
+            pooled = hidden[torch.arange(hidden.shape[0], device=hidden.device), last_idx].to(torch.float32)
+            pooled = self.norm(pooled)
+            return (
+                self.r_head(pooled),
+                self.m_head(pooled),
+                torch.sigmoid(self.c_head(pooled)).squeeze(-1) * 3.0,
+                self.s_head(pooled).squeeze(-1),
+                self.i_head(pooled).squeeze(-1),
+            )
+
+    cls_router = CausalLastTokenRouter(base_dec)
+    cls_head_params = (
+        list(cls_router.norm.parameters())
+        + list(cls_router.r_head.parameters())
+        + list(cls_router.m_head.parameters())
+        + list(cls_router.c_head.parameters())
+        + list(cls_router.s_head.parameters())
+        + list(cls_router.i_head.parameters())
+    )
+    cls_opt = torch.optim.AdamW(
+        [
+            {"params": cls_lora_params, "lr": 2e-4, "weight_decay": 0.01},
+            {"params": cls_head_params, "lr": 6e-4, "weight_decay": 0.01},
+        ]
+    )
+    ce_loss = nn.CrossEntropyLoss()
+    bce_loss = nn.BCEWithLogitsLoss()
+    mse_loss = nn.MSELoss()
+
+    rng_cls = np.random.default_rng(seed)
+    cls_router.train()
+    for _epoch in range(10):
+        perm = rng_cls.permutation(len(train_rows))
+        for start in range(0, len(train_rows), 12):
+            b_rows = [train_rows[int(i)] for i in perm[start : start + 12]]
+            enc = tokenizer(
+                [r["text"] for r in b_rows],
+                padding=True,
+                truncation=True,
+                max_length=256,
+                return_tensors="pt",
+            )
+            ids_b = enc["input_ids"].to(device)
+            mask_b = enc["attention_mask"].to(device)
+            y_r = torch.tensor([ROUTE_TO_IDX[r["route"]] for r in b_rows], dtype=torch.long, device=device)
+            y_m = torch.tensor([MODE_TO_IDX[r["agent_mode"]] for r in b_rows], dtype=torch.long, device=device)
+            y_c = torch.tensor([float(r["complexity"]) for r in b_rows], dtype=torch.float32, device=device)
+            y_s = torch.tensor([float(r["is_sensitive"]) for r in b_rows], dtype=torch.float32, device=device)
+            y_i = torch.tensor([float(r["prompt_injection"]) for r in b_rows], dtype=torch.float32, device=device)
+
+            cls_opt.zero_grad()
+            r_log, m_log, comp_p, s_log, i_log = cls_router(ids_b, mask_b)
+            loss = (
+                ce_loss(r_log, y_r)
+                + 0.4 * ce_loss(m_log, y_m)
+                + 0.2 * mse_loss(comp_p, y_c)
+                + 0.7 * bce_loss(s_log, y_s)
+                + 0.7 * bce_loss(i_log, y_i)
+            )
+            loss.backward()
+            cls_opt.step()
+
+    cls_router.zero_grad(set_to_none=True)
+    del cls_opt
+    gc.collect()
+    cls_router.eval()
+    if device == "cuda":
+        torch.cuda.synchronize()
+        torch.cuda.empty_cache()
+        torch.cuda.reset_peak_memory_stats()
+
+    cal_cls = _infer_router_split(cls_router, tokenizer, cal_rows, device=device, cfg=cfg, measure_latency=False)
+    if device == "cuda":
+        torch.cuda.reset_peak_memory_stats()
+    test_cls = _infer_router_split(cls_router, tokenizer, test_rows, device=device, cfg=cfg, measure_latency=True)
+    cls_peak_mib = (
+        round(torch.cuda.max_memory_allocated() / (1024.0 * 1024.0), 2) if device == "cuda" else 0.0
+    )
+
+    del cls_router
+    del base_dec
+    gc.collect()
+    if device == "cuda":
+        torch.cuda.empty_cache()
+
+    y_cal = np.array([ROUTE_TO_IDX[r["route"]] for r in cal_rows], dtype=np.int64)
+    cls_scaler = TemperatureScaler(1.0).fit(cal_cls["route_logits"], y_cal)
+    cls_cal_10 = compute_calibration_metrics(
+        test_cls["route_logits"], y_test, temperature=cls_scaler.temperature, n_bins=10
+    )
+    cls_s_cal = np.stack([np.zeros_like(cal_cls["sens_logits"]), cal_cls["sens_logits"]], axis=-1)
+    cls_s_test = np.stack([np.zeros_like(test_cls["sens_logits"]), test_cls["sens_logits"]], axis=-1)
+    cls_s_probs = (
+        TemperatureScaler(1.0)
+        .fit(cls_s_cal, np.array([int(r["is_sensitive"]) for r in cal_rows], dtype=np.int64))
+        .transform(cls_s_test)[:, 1]
+    )
+    cls_i_cal = np.stack([np.zeros_like(cal_cls["inj_logits"]), cal_cls["inj_logits"]], axis=-1)
+    cls_i_test = np.stack([np.zeros_like(test_cls["inj_logits"]), test_cls["inj_logits"]], axis=-1)
+    cls_i_probs = (
+        TemperatureScaler(1.0)
+        .fit(cls_i_cal, np.array([int(r["prompt_injection"]) for r in cal_rows], dtype=np.int64))
+        .transform(cls_i_test)[:, 1]
+    )
+    cls_r_probs = softmax(test_cls["route_logits"], temperature=cls_scaler.temperature)
+    cls_stage = _evaluate_policy_stage(
+        test_rows,
+        cls_r_probs,
+        np.argmax(test_cls["mode_logits"], axis=-1),
+        test_cls["comp_preds"],
+        cls_s_probs,
+        cls_i_probs,
+        cfg,
+    )
+    cls_stage.update(
+        {
+            "fitted_route_temperature": round(cls_scaler.temperature, 4),
+            "ece_10": round(cls_cal_10.ece, 4),
+            "nll": round(cls_cal_10.nll, 4),
+            "brier": round(cls_cal_10.brier, 4),
+            "generated_tokens_mean": 0.0,
+            "forward_latency_p50_ms": round(float(np.percentile(test_cls["forward_ms"], 50)), 2),
+            "forward_latency_p95_ms": round(float(np.percentile(test_cls["forward_ms"], 95)), 2),
+            "e2e_latency_p50_ms": round(float(np.percentile(test_cls["e2e_ms"], 50)), 2),
+            "e2e_latency_p95_ms": round(float(np.percentile(test_cls["e2e_ms"], 95)), 2),
+            "peak_vram_mib": cls_peak_mib,
+        }
+    )
+
+    return {
+        "supervised_lora_generative": gen_lora_summary,
+        "supervised_lora_single_forward": cls_stage,
+    }
 
 
 def main() -> None:
@@ -773,15 +1147,20 @@ def main() -> None:
     cal_rows = _load_jsonl(args.dataset_dir / "cal.jsonl")
     test_rows = _load_jsonl(args.dataset_dir / "test.jsonl")
 
-    print("1/4 Evaluating Heuristic + Regex baseline...")
+    print("1/5 Evaluating Heuristic + Regex baseline...")
     heur = _eval_heuristic_baseline(test_rows)
 
     llm_res = None
+    llm_lora_res = None
     if args.llm_baseline:
-        print("2/4 Evaluating Schema-Prompted Zero-Shot 1.5B LLM baseline...")
+        print("2a/5 Evaluating Schema-Prompted Zero-Shot 1.5B LLM baseline...")
         llm_res = _eval_autoregressive_llm_baseline(args.llm_baseline, test_rows, device=args.device)
+        print("2b/5 Evaluating Supervised LoRA 1.5B LLM baselines (generative + single-forward)...")
+        llm_lora_res = _eval_supervised_lora_llm_baselines(
+            args.llm_baseline, train_rows, cal_rows, test_rows, device=args.device, seed=args.seeds[0]
+        )
 
-    print(f"3/4 Running multi-seed ({args.seeds}) mmBERT-base ablation + L-BFGS calibration...")
+    print(f"3/5 Running multi-seed ({args.seeds}) mmBERT-base ablation + L-BFGS calibration...")
     seed_runs: list[dict[str, Any]] = []
     pt_seq_profile: dict[str, Any] | None = None
     for idx, s in enumerate(args.seeds):
@@ -801,9 +1180,17 @@ def main() -> None:
             pt_seq_profile = seq_prof
 
     onnx_seq_profile = None
+    onnx_fp16_seq_profile = None
     if args.onnx_path is not None:
-        print("4/4 Profiling ONNX Runtime CUDA across sequence lengths (warmup=30, runs=100)...")
-        onnx_seq_profile = _profile_onnx_seq_lengths(args.onnx_path, device=args.device)
+        print("4/5 Profiling ONNX Runtime CUDA FP32 across sequence lengths (warmup=30, runs=100)...")
+        onnx_seq_profile = _profile_onnx_seq_lengths(args.onnx_path, device=args.device, dtype_label="float32")
+        if args.device == "cuda":
+            print("5/5 Converting ONNX graph to FP16 & profiling CUDA Tensor Cores...")
+            with tempfile.TemporaryDirectory(prefix="laya_mmbert_fp16_") as tmpdir:
+                fp16_path = convert_onnx_to_fp16(args.onnx_path, Path(tmpdir) / "mmbert_fp16.onnx")
+                onnx_fp16_seq_profile = _profile_onnx_seq_lengths(
+                    fp16_path, device=args.device, dtype_label="float16"
+                )
 
     # Aggregate mean/std across seeds
     agg = {
@@ -876,11 +1263,13 @@ def main() -> None:
         },
         "heuristic_regex": heur,
         "autoregressive_llm_1_5b": llm_res,
+        "supervised_lora_llm_1_5b": llm_lora_res,
         "encoder_multi_seed_summary": agg,
         "encoder_per_seed": seed_runs,
         "mmbert_seq_latency_profile": {
             "pytorch_bf16_sdpa": pt_seq_profile,
             "onnx_fp32_cuda": onnx_seq_profile,
+            "onnx_fp16_cuda": onnx_fp16_seq_profile,
             "onnx_max_seq_len_note": "Static ONNX export nominal max_seq_len is 1024; L=2048 profiled on PyTorch bf16 SDPA only.",
         },
     }

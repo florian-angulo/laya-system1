@@ -28,7 +28,12 @@ from laya_system1.calibration import (
     TemperatureScaler,
     compute_calibration_metrics,
 )
-from laya_system1.model import BackboneSpec, build_multitask_router, export_router_to_onnx
+from laya_system1.model import (
+    BackboneSpec,
+    build_multitask_router,
+    convert_onnx_to_fp16,
+    export_router_to_onnx,
+)
 from laya_system1.policy import ROUTES
 
 
@@ -429,6 +434,22 @@ def main() -> None:
                     runs=args.runs,
                     ref_logits=ref_logits if args.onnx_path is None else None,
                 )
+                onnx_fp16_res: dict[int, dict[str, Any]] | None = None
+                if device == "cuda" and args.onnx_path is None:
+                    fp16_file = convert_onnx_to_fp16(onnx_file, Path(tmpdir) / "router_fp16.onnx")
+                    onnx_fp16_res = _benchmark_onnx(
+                        onnx_path=fp16_file,
+                        shared_inputs=shared_inputs,
+                        device=device,
+                        warmup=args.warmup,
+                        runs=args.runs,
+                        ref_logits=ref_logits,
+                    )
+                    for k_len in onnx_fp16_res:
+                        onnx_fp16_res[k_len]["dtype"] = "float16"
+
+        if args.onnx_only:
+            onnx_fp16_res = None
 
         report["inference_benchmark"] = {
             "batch_size": args.batch_size,
@@ -437,6 +458,9 @@ def main() -> None:
             "shared_input_tensors": True,
             "pytorch": {str(k): v for k, v in torch_res.items()} if torch_res is not None else None,
             "onnxruntime": {str(k): v for k, v in onnx_res.items()},
+            "onnxruntime_fp16": {str(k): v for k, v in onnx_fp16_res.items()}
+            if onnx_fp16_res is not None
+            else None,
         }
         print(_format_markdown_table(args.seq_lengths, torch_res, onnx_res))
         print()

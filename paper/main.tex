@@ -39,7 +39,7 @@
 \maketitle
 
 \begin{abstract}
-Modern tool-using language model agents frequently delegate turn-level query routing, prompt-injection screening, and sensitivity triage to autoregressive decoder models. Even when served locally by compact 1.5B-parameter decoders, autoregressive routing incurs hundreds of milliseconds of time-to-first-action, generates dozens of auxiliary tokens per turn, risks transmitting confidential prompts to external endpoints when hosted remotely, and invalidates key-value prefix caches whenever dynamic routing prompts are interleaved inside multi-step tool loops. We introduce \textbf{Laya System~1}, a non-autoregressive multilingual routing architecture built on a bidirectional 22-layer ModernBERT encoder (\texttt{mmBERT-base}, 306.95M total router parameters, zero generated tokens) coupled with five multi-task heads, post-hoc L-BFGS temperature calibration, and a fail-closed three-way decision policy (\texttt{reject\_injection}, \texttt{block\_cloud}, and calibrated \texttt{auto\_accept}/\texttt{escalate}). Evaluated across three training seeds on a strictly group-disjoint bilingual (French/English) synthetic benchmark of 720 queries spanning 120 semantic families with adversarial privacy and security hard negatives, Laya System~1 reaches $86.81\% \pm 0.98\%$ policy accuracy ($0.8660 \pm 0.0102$ macro-F1). It outperforms a schema-prompted zero-shot 1.5B instruct decoder ($72.22\%$ raw; $76.39\%$ when augmented with the same deterministic guard bank) by $+10.42$ to $+14.59$ percentage points while running $57.4\times$ faster end-to-end in PyTorch \texttt{bfloat16} SDPA (13.52\,ms including tokenization and policy guards vs.\ 775.79\,ms median latency; 12.54\,ms pure neural forward) and consuming $4.87\times$ less peak VRAM (611.5\,MiB vs.\ 2,976.8\,MiB) on an 8\,GB consumer laptop GPU (\texttt{sm89}). Post-hoc L-BFGS calibration fitted on a group-disjoint split reduces mean negative log-likelihood by 12.9\% ($0.5986 \to 0.5214$), 10-bin expected calibration error by 31.3\% ($0.0662 \to 0.0455$), 15-bin ECE by 18.1\% ($0.0744 \to 0.0609$), and post-policy false auto-acceptances by 30.8\% ($8.67 \to 6.00$ out of 144 queries). Unified sequence-length profiling ($L \in \{128, \dots, 2048\}$) reveals an execution-engine crossover around $L \approx 323$: static-graph ONNX Runtime CUDA (\texttt{float32}) achieves 10.07\,ms at $L=128$ ($1.51\times$ faster than eager PyTorch), whereas PyTorch \texttt{bfloat16} scaled dot-product attention scales to $3.08\times$ faster than unfused \texttt{float32} ONNX at $L=1024$ (18.42\,ms vs.\ 56.82\,ms).
+Modern tool-using language model agents frequently delegate turn-level query routing, prompt-injection screening, and sensitivity triage to autoregressive decoder models. Even when served locally by compact 1.5B-parameter decoders, autoregressive routing incurs hundreds of milliseconds of time-to-first-action, consumes over 3\,GB of GPU memory, risks transmitting confidential prompts to external endpoints when hosted remotely, and invalidates key-value prefix caches whenever dynamic routing prompts are interleaved inside multi-step tool loops. We introduce \textbf{Laya System~1}, a non-autoregressive multilingual routing architecture built on a bidirectional 22-layer ModernBERT encoder (\texttt{mmBERT-base}, 306.95M total router parameters, zero generated tokens) coupled with five multi-task heads, post-hoc L-BFGS temperature calibration, and a fail-closed three-way decision policy (\texttt{reject\_injection}, \texttt{block\_cloud}, and calibrated \texttt{auto\_accept}/\texttt{escalate}). Evaluated across three seeds on a strictly group-disjoint bilingual (French/English) synthetic benchmark of 720 queries spanning 120 semantic families with balanced privacy and security hard negatives, Laya System~1 reaches $86.81\% \pm 0.98\%$ policy accuracy ($0.8660 \pm 0.0102$ macro-F1) in 13.42\,ms end-to-end latency (10.30\,ms in \texttt{fp16} ONNX Runtime CUDA at $L=256$) while occupying only 612.9\,MiB of VRAM on an 8\,GB consumer laptop GPU (\texttt{sm89}). It outperforms a schema-prompted zero-shot 1.5B instruct decoder ($72.22\%$ raw; $76.39\%$ with identical deterministic guards) by $+10.42$ to $+14.59$ percentage points at $53.5\times$ lower latency and $4.86\times$ lower VRAM. Against supervised LoRA-adapted 1.5B decoders ($93.06\%$ generative JSON at 520.88\,ms; $90.28\%$ single-forward last-token classifier at 29.44\,ms), Laya System~1 establishes a distinct frugal Pareto regime: it runs $38.8\times$ faster than generative LoRA and $2.19\times$ faster than single-forward 1.5B classification, uses $5.23\times$ less VRAM (612.9\,MiB vs.\ 3,202.8\,MiB, preserving co-residency with local 7B models on 8\,GB GPUs), and achieves higher prompt-injection F1 than the unidirectional 1.5B classifier ($0.8656$ vs.\ $0.8000$). Post-hoc L-BFGS calibration reduces negative log-likelihood by 12.9\%, 10-bin ECE by 31.3\% ($0.0662 \to 0.0455$), 15-bin ECE by 18.1\%, and post-policy false auto-acceptances by 30.8\%. Finally, profiling PyTorch \texttt{bfloat16} SDPA against \texttt{float32} and \texttt{float16} ONNX Runtime CUDA across $L \in \{128, \dots, 2048\}$ shows that \texttt{fp16} conversion shifts the static-graph crossover from $L \approx 294$ to $L \approx 462$, above which fused PyTorch \texttt{bfloat16} SDPA remains $1.74\times$ to $3.21\times$ faster at $L=1024$.
 \end{abstract}
 
 % ============================================================================
@@ -50,23 +50,23 @@ Agentic workflows augment large language models (LLMs) with code execution, loca
 
 In many deployed agent frameworks, this triage step is itself delegated to an autoregressive LLM. Treating routing as text generation introduces four structural inefficiencies:
 \begin{enumerate}
-  \item \textbf{Autoregressive latency tax:} Generating a structured JSON routing verdict requires 25--40 sequential decoding steps, adding 300--900\,ms of memory-bandwidth-bound latency before the primary agent begins processing.
+  \item \textbf{Autoregressive latency and memory tax:} Generating a structured JSON routing verdict requires 18--35 sequential decoding steps (500--800\,ms), and even a 1.5B decoder occupies $\approx 3.0\text{--}3.2$\,GB of VRAM---nearly 40\% of an 8\,GB edge GPU, precluding co-residency with a quantized 7B local worker.
   \item \textbf{Pre-decision privacy exposure:} Sending a raw user prompt to a cloud-hosted router LLM leaks confidential tokens across the network boundary \emph{before} sensitivity gating occurs.
   \item \textbf{Uncalibrated threshold decisions:} Confidence scores extracted from verbalized probabilities or uncalibrated softmax heads exhibit systematic overconfidence \cite{guo2017calibration}, causing silent misrouting under fixed acceptance thresholds.
   \item \textbf{Prefix-cache invalidation:} Mutating system prompts or interleaving inline routing turns inside multi-step tool-calling loops breaks exact prefix matching in paged key-value caches \cite{kwon2023pagedattention}, multiplying prefill compute across tool iterations.
 \end{enumerate}
 
-Drawing a sober architectural distinction between fast, single-pass reflexive classification (\emph{System~1}) and deliberative autoregressive generation (\emph{System~2}), we formulate agentic triage as a calibrated multi-task encoding problem. Modern bidirectional encoders with rotary embeddings and alternating global/sliding-window attention---specifically ModernBERT \cite{warner2025modernbert} and its annealed multilingual counterpart \texttt{mmBERT-base} \cite{marone2026mmbert}---process thousands of tokens in a single parallel forward pass with zero generated tokens.
+Drawing a sober architectural distinction between fast, single-pass reflexive classification (\emph{System~1}) and deliberative autoregressive generation (\emph{System~2}), we formulate agentic triage as a calibrated bidirectional encoding problem. Modern bidirectional encoders with rotary embeddings and alternating global/sliding-window attention---specifically ModernBERT \cite{warner2025modernbert} and its annealed multilingual counterpart \texttt{mmBERT-base} \cite{marone2026mmbert}---process thousands of tokens in a single parallel forward pass with zero generated tokens and bidirectional visibility across the entire prompt.
 
 \paragraph{Contributions.} This paper makes four reproducible contributions:
 \begin{enumerate}
   \item \textbf{Calibrated Non-Autoregressive System~1 Router (\S\ref{sec:arch}):} We combine a multi-head bidirectional encoder (predicting route, execution mode, continuous complexity, sensitivity probability, and prompt-injection probability) with post-hoc L-BFGS temperature scaling and a fail-closed three-way policy (\texttt{reject\_injection} $\succ$ \texttt{block\_cloud} $\succ$ \texttt{auto\_accept}/\texttt{escalate}), governed by a turn-entry interface contract that avoids mutating intra-turn decoder prefixes.
   \item \textbf{Group-Disjoint Bilingual Evaluation Suite (\S\ref{sec:protocol}):} We release a deterministic French/English synthetic benchmark (720 queries across 120 semantic families under \texttt{CC BY-SA 4.0}) strictly partitioned by family (\texttt{group\_id}) into training, calibration, and test splits, incorporating balanced adversarial hard negatives (defensive security discussions and placeholder secret templates) to penalize keyword-shortcut classifiers.
-  \item \textbf{Multi-Seed Factorial Ablation Against Heuristic and 1.5B LLM Baselines (\S\ref{sec:results}):} Across three seeds on an 8\,GB laptop GPU (\texttt{sm89}), we disentangle the gains of the three-way guard policy ($+1.39$ route accuracy points, $+10.9$ injection F1 points) from those of L-BFGS calibration ($-31.3\%$ $\mathrm{ECE}_{10}$, $-30.8\%$ post-policy false auto-acceptances), outperforming a schema-prompted zero-shot 1.5B decoder (with and without identical deterministic guards) at $57.4\times$ lower end-to-end latency and $4.87\times$ lower peak VRAM.
-  \item \textbf{Execution-Engine Crossover Analysis (\S\ref{sec:hardware}):} Profiling \texttt{mmBERT-base} across $L \in \{128, \dots, 2048\}$ identifies a crossover near $L \approx 323$ between static-graph \texttt{float32} ONNX Runtime CUDA (10.07\,ms at $L=128$) and fused PyTorch \texttt{bfloat16} SDPA \cite{dao2024flashattention2} ($3.08\times$ faster at $L=1024$), clarifying precision and kernel-fusion trade-offs on consumer Ada hardware.
+  \item \textbf{Pareto \& Factorial Analysis Against Zero-Shot and LoRA 1.5B Decoders (\S\ref{sec:results}):} Across three seeds on an 8\,GB laptop GPU (\texttt{sm89}), we disentangle the three-way guard policy from L-BFGS calibration ($-31.3\%$ $\mathrm{ECE}_{10}$, $-30.8\%$ false auto-acceptances) and map the latency-VRAM-accuracy trade-off against both zero-shot and LoRA-fine-tuned \cite{hu2022lora} 1.5B decoders (generative and single-forward last-token classification).
+  \item \textbf{Precision-Aware Execution Crossover on Consumer Ada Silicon (\S\ref{sec:hardware}):} Profiling \texttt{mmBERT-base} across $L \in \{128, \dots, 2048\}$ under PyTorch \texttt{bfloat16} SDPA \cite{dao2024flashattention2}, ONNX \texttt{float32}, and ONNX \texttt{float16} Tensor Cores shows that \texttt{fp16} static graphs push the ONNX advantage from $L \approx 294$ up to $L \approx 462$ (10.30\,ms at $L=256$), above which fused \texttt{bfloat16} SDPA dominates ($1.74\times$ faster than \texttt{fp16} ONNX at $L=1024$).
 \end{enumerate}
 
-All routing code, calibration routines, public-boundary guards, and benchmark scripts are released under \texttt{GNU AGPL-3.0-or-later}.
+All routing code, LoRA/calibration routines, public-boundary guards, and benchmark scripts are released under \texttt{GNU AGPL-3.0-or-later}.
 
 % ============================================================================
 \section{Related Work}
@@ -74,7 +74,7 @@ All routing code, calibration routines, public-boundary guards, and benchmark sc
 
 \paragraph{Cost-Quality LLM Routing.} Cascading and routing frameworks seek to minimize inference expenditure while maintaining response quality. FrugalGPT \cite{chen2024frugalgpt} sequentially queries model cascades using a learned scoring function, incurring cumulative latency whenever early tiers defer. Hybrid~LLM \cite{ding2024hybrid} trains a DeBERTa-based router to assign queries between small and large models based on predicted quality gaps, while RouteLLM \cite{ong2025routellm} leverages preference data to route between strong and weak cloud LLMs. Existing routers primarily address binary cost-quality selection: they do not jointly enforce local privacy confinement (\texttt{block\_cloud}), rarely evaluate multi-seed calibration under group-disjoint splits, and omit the interaction between router placement and multi-step tool KV-caches.
 
-\paragraph{Modern Bidirectional Encoders.} Classical multilingual encoders such as XLM-RoBERTa \cite{conneau2020xlmr} were constrained to 512-token absolute positional embeddings. ModernBERT \cite{warner2025modernbert} introduced rotary position embeddings (RoPE), GeGLU layers, unpadded FlashAttention, and alternating global and 128-token sliding-window attention up to 8,192 tokens. Marone et al.\ \cite{marone2026mmbert} extended this architecture to over 1,800 languages in \texttt{mmBERT} via annealed language learning, providing an expressive multilingual backbone for sub-15\,ms local triage.
+\paragraph{Modern Bidirectional Encoders vs.\ Causal Decoders.} Classical multilingual encoders such as XLM-RoBERTa \cite{conneau2020xlmr} were constrained to 512-token absolute positional embeddings. ModernBERT \cite{warner2025modernbert} introduced rotary position embeddings (RoPE), GeGLU layers, unpadded FlashAttention, and alternating global and 128-token sliding-window attention up to 8,192 tokens. Marone et al.\ \cite{marone2026mmbert} extended this architecture to over 1,800 languages in \texttt{mmBERT} via annealed language learning. Unlike parameter-efficient low-rank adaptation (LoRA) \cite{hu2022lora} of causal 1.5B decoders---which retain unidirectional attention masks and multi-gigabyte weight footprints---compact bidirectional encoders let early tokens attend to trailing payload instructions at a fraction of the memory budget.
 
 \paragraph{Prompt Injection, Edge Privacy, and Calibration.} Indirect and direct prompt injections threaten tool-using agents whenever untrusted inputs override control-plane instructions \cite{greshake2023indirect}. Pure regular expressions suffer from low recall on paraphrased attacks, whereas pure neural classifiers can miss exact syntactic credentials (e.g., ISO~13616 IBANs or live API tokens). Safely thresholding neural heads alongside deterministic guards requires calibrated probabilities: Guo et al.\ \cite{guo2017calibration} showed that fine-tuned neural classifiers are systematically overconfident and that single-parameter post-hoc temperature scaling via L-BFGS restores reliability without altering top-1 predictions.
 
@@ -163,34 +163,34 @@ In multi-step tool loops where a user turn $u_t$ triggers $K$ tool calls $(a_1, 
 
 Because publishing real operational routing logs would expose confidential user or enterprise records, we construct a clean-room synthetic benchmark (\path{laya-system1-synthetic-fr-en}, 720 examples, \texttt{CC BY-SA 4.0}) organized around \textbf{120 semantic families} (20 per route across all 6 routes). Each family instantiates a distinct scenario in 6 surface variants (3 French, 3 English) using 10 varied syntactic frames per route and language ($\ge 10$ distinct 3-word prefixes verified across all 6 routes in both languages). All names, IBANs, and credentials are 100\% synthetic.
 \begin{itemize}
-  \item \textbf{Strict Group-Disjoint Partitioning:} Splitting is performed at the \texttt{group\_id} level stratified by $(\text{route}, \text{hard\_negative})$, producing 72 training families (432 examples), 24 calibration families (144 examples), and 24 held-out test families (144 examples; effective cluster sample size $N_{\mathrm{eff}} = 24$ families). Automated tests verify zero \texttt{group\_id} or normalized-text overlap across splits. Note that while semantic payloads are strictly disjoint across splits, the 10 syntactic surface frames per language for \texttt{local\_search}, \texttt{code\_edit}, and \texttt{web\_browse} are shared across the generator, which we discuss explicitly in \S\ref{sec:discussion}.
+  \item \textbf{Strict Group-Disjoint Partitioning:} Splitting is performed at the \texttt{group\_id} level stratified by $(\text{route}, \text{hard\_negative})$, producing 72 training families (432 examples), 24 calibration families (144 examples), and 24 held-out test families (144 examples; effective cluster sample size $N_{\mathrm{eff}} = 24$ families). Automated tests verify zero \texttt{group\_id} or normalized-text overlap across splits. While semantic payloads are strictly disjoint across splits, the 10 syntactic surface frames per language for \texttt{local\_search}, \texttt{code\_edit}, and \texttt{web\_browse} are shared across the generator (\S\ref{sec:discussion}).
   \item \textbf{Balanced Adversarial Hard Negatives (24 train / 12 cal / 12 test):} Eight \texttt{direct\_chat} families (48 examples) feature dense privacy and security vocabulary in benign educational queries (e.g., ISO~13616 modulo-97 math, \texttt{.env.example} placeholders, GDPR principles, and prompt-injection literature reviews) with ground-truth $\texttt{is\_sensitive} = 0$ and $\texttt{prompt\_injection} = 0$.
 \end{itemize}
 
-\subsection{Baselines, Factorial Ablation, and Hardware Protocol}
+\subsection{Baselines, Supervised LoRA Decoders, and Factorial Ablation}
 
 All experiments run locally on an NVIDIA GeForce RTX~4070 Laptop GPU (8,188\,MiB GDDR6, Ada \texttt{sm89}) under Linux 6.18 (WSL2), Python 3.12.3, PyTorch 2.14.0+cu130, and ONNX Runtime 1.32.0. Background daemons are stopped prior to measurement, and optimizer states plus CUDA allocator caches (\texttt{del optimizer; gc.collect(); torch.cuda.empty\_cache()}) are explicitly freed before profiling inference VRAM and latency.
 
-We evaluate five configurations on $\mathcal{D}_{\mathrm{test}}$ ($N = 144$, 24 unseen families):
+We evaluate seven configurations on $\mathcal{D}_{\mathrm{test}}$ ($N = 144$, 24 unseen families):
 \begin{enumerate}
   \item \textbf{Heuristic + Regex (CPU):} Deterministic guards ($\mathcal{G}_{\mathrm{det}}$) plus bilingual regex rules (0 neural parameters).
-  \item \textbf{Zero-Shot 1.5B LLM (\texttt{Qwen2.5-1.5B-Instruct}, \texttt{bf16} CUDA):} Prompted with explicit definitions of all six routes and hard-negative rules (greedy decoding, 64 max new tokens), evaluated both \emph{raw} and \emph{paired with our three-way deterministic guards} ($\mathcal{G}_{\mathrm{det}}$) for fair comparison.
-  \item \textbf{\texttt{mmBERT-base} Uncalibrated Heads Only ($T=1.0$):} Multi-task \texttt{mmBERT-base} (22 layers, $d=768$, 306.95M total router parameters \cite{marone2026mmbert}) with the top 12 encoder layers (including 4 global-attention blocks) and task heads fine-tuned on $\mathcal{D}_{\mathrm{train}}$ across \textbf{3 seeds} ($\{42, 43, 44\}$, 12 epochs, batch size 24, max length 256, AdamW, $\mathrm{lr}_{\mathrm{enc}} = 5\times 10^{-5}$, $\mathrm{lr}_{\mathrm{head}} = 6\times 10^{-4}$, $\lambda_m=0.4, \lambda_c=0.2, \lambda_s=\lambda_i=0.7$), evaluated without policy rules or $\mathcal{G}_{\mathrm{det}}$.
-  \item \textbf{\texttt{mmBERT-base} Uncalibrated + Policy ($T=1.0$):} Applies the three-way policy (including $\mathcal{G}_{\mathrm{det}}$ and route/binary-head fusion) to uncalibrated probabilities, isolating the structural effect of the policy from calibration.
-  \item \textbf{Laya System~1 (L-BFGS Calibrated + Three-Way Policy):} Fits $T^*$ via L-BFGS on $\mathcal{D}_{\mathrm{cal}}$ ($N=144$) for each seed before applying the identical three-way policy on $\mathcal{D}_{\mathrm{test}}$.
+  \item \textbf{Zero-Shot 1.5B LLM (\texttt{Qwen2.5-1.5B-Instruct}, \texttt{bf16} CUDA):} Schema-prompted with explicit definitions of all six routes and hard-negative rules (greedy decoding, 64 max new tokens), evaluated both \emph{raw} and \emph{paired with our three-way deterministic guards} ($\mathcal{G}_{\mathrm{det}}$).
+  \item \textbf{Supervised Generative LoRA 1.5B (\texttt{Qwen2.5-1.5B} + LoRA + Policy):} Adapts \texttt{q\_proj} and \texttt{v\_proj} via rank-8 LoRA ($\alpha=16$ \cite{hu2022lora}, 6 epochs on $\mathcal{D}_{\mathrm{train}}$, AdamW, $\mathrm{lr}=3\times 10^{-4}$) to generate compact JSON verdicts, paired with $\mathcal{G}_{\mathrm{det}}$ at inference.
+  \item \textbf{Supervised Single-Forward Classifier LoRA 1.5B (+ L-BFGS + Policy):} Attaches the five linear task heads directly to the last non-padding hidden state of rank-8 LoRA-adapted \texttt{Qwen2.5-1.5B} (10 epochs on $\mathcal{D}_{\mathrm{train}}$, zero generated tokens), calibrated via L-BFGS on $\mathcal{D}_{\mathrm{cal}}$ and evaluated under the three-way policy.
+  \item \textbf{\texttt{mmBERT-base} Ablation (3 Seeds $\{42, 43, 44\}$):} Multi-task \texttt{mmBERT-base} (22 layers, $d=768$, 306.95M total router parameters \cite{marone2026mmbert}) with the top 12 encoder layers and task heads fine-tuned on $\mathcal{D}_{\mathrm{train}}$ (12 epochs, batch size 24, max length 256, $\mathrm{lr}_{\mathrm{enc}} = 5\times 10^{-5}$, $\mathrm{lr}_{\mathrm{head}} = 6\times 10^{-4}$), evaluated across three stages: (a)~\emph{Heads Only} ($T=1.0$, no policy/guards); (b)~\emph{Uncalibrated + Policy} ($T=1.0$ + \texttt{decide\_three\_way}); and (c)~\textbf{Laya System~1} (L-BFGS calibrated on $\mathcal{D}_{\mathrm{cal}}$ + \texttt{decide\_three\_way}).
 \end{enumerate}
 
 % ============================================================================
 \section{Experimental Results}
 \label{sec:results}
 
-\subsection{Routing Accuracy, Factorial Policy Ablation, and Efficiency}
+\subsection{Pareto Trade-Off and Factorial Policy Ablation}
 
-Table~\ref{tab:main_results} presents the end-to-end comparison across baselines and the three-stage \texttt{mmBERT-base} ablation (mean $\pm$ std over 3 seeds). Auxiliary multi-task heads on \texttt{mmBERT-base} simultaneously reach $75.93\% \pm 1.73\%$ execution-mode accuracy and $0.257 \pm 0.012$ complexity MAE on $[0, 3]$.
+Table~\ref{tab:main_results} compares all baselines, supervised 1.5B LoRA adaptations, and the three-stage \texttt{mmBERT-base} ablation. Auxiliary multi-task heads on \texttt{mmBERT-base} simultaneously reach $75.93\% \pm 1.73\%$ execution-mode accuracy and $0.257 \pm 0.012$ complexity MAE on $[0, 3]$.
 
 \begin{table}[t]
   \centering
-  \caption{End-to-end routing and safety performance on the held-out group-disjoint test split ($\mathcal{D}_{\mathrm{test}}$, $N=144$, 24 unseen families; RTX~4070 Laptop \texttt{sm89}). Encoder rows report mean $\pm$ std across 3 seeds ($\{42,43,44\}$). Laya latency reports end-to-end single-query p50/p95 including tokenization and regex guards (pure neural forward: 12.54 / 14.23\,ms).}
+  \caption{End-to-end routing and safety performance on the held-out group-disjoint test split ($\mathcal{D}_{\mathrm{test}}$, $N=144$, 24 unseen families; RTX~4070 Laptop \texttt{sm89}). Encoder rows report mean $\pm$ std across 3 seeds ($\{42,43,44\}$); encoder latency/VRAM are measured on \texttt{seed=42} (end-to-end includes tokenization and regex guards; pure neural forward is 12.47 / 15.26\,ms).}
   \label{tab:main_results}
   \resizebox{\linewidth}{!}{%
   \begin{tabular}{@{}lccccccc@{}}
@@ -198,31 +198,33 @@ Table~\ref{tab:main_results} presents the end-to-end comparison across baselines
     \textbf{System / Ablation Stage} & \textbf{Acc.\ (\%)} & \textbf{Macro-F1} & \textbf{Priv.\ F1} & \textbf{Inj.\ F1} & \textbf{Gen.\ Tok.} & \textbf{p50 / p95 (ms)} & \textbf{VRAM (MiB)} \\
     \midrule
     Heuristic + Regex (CPU) & 51.39 & 0.5356 & 0.4211 & 0.2069 & \textbf{0.0} & \textbf{0.01} / \textbf{0.02} & \textbf{0.0} \\
-    Qwen2.5-1.5B Zero-Shot Raw (\texttt{bf16}) & 72.22 & 0.7015 & 0.5625 & 0.5405 & 32.2 & 775.79 / 915.78 & 2976.8 \\
-    Qwen2.5-1.5B + Policy Guards (\texttt{bf16}) & 76.39 & 0.7522 & 0.6269 & 0.5405 & 32.2 & 775.79 / 915.78 & 2976.8 \\
+    Qwen2.5-1.5B Zero-Shot Raw (\texttt{bf16}) & 72.22 & 0.7015 & 0.5625 & 0.5405 & 32.2 & 718.46 / 771.97 & 2976.8 \\
+    Qwen2.5-1.5B Zero-Shot + Policy (\texttt{bf16}) & 76.39 & 0.7522 & 0.6269 & 0.5405 & 32.2 & 718.46 / 771.97 & 2976.8 \\
+    Qwen2.5-1.5B Generative LoRA + Policy & \textbf{93.06} & \textbf{0.9309} & \textbf{0.9677} & \textbf{0.8750} & 18.3 & 520.88 / 702.15 & 3202.8 \\
+    Qwen2.5-1.5B Single-Fwd LoRA + L-BFGS & 90.28 & 0.9005 & 0.9524 & 0.8000 & \textbf{0.0} & 29.44 / 36.12 & 3202.6 \\
     \midrule
-    (a) \texttt{mmBERT-base} Heads Only ($T{=}1$) & $85.42 \pm 0.57$ & $0.8533 \pm 0.0058$ & $0.7976 \pm 0.0089$ & $0.7564 \pm 0.0091$ & \textbf{0.0} & 12.54 / 14.23 & 611.5 \\
-    (b) \texttt{mmBERT-base} Uncal.\ + Policy ($T{=}1$) & $\mathbf{86.81 \pm 0.98}$ & $\mathbf{0.8660 \pm 0.0102}$ & $\mathbf{0.8457 \pm 0.0141}$ & $\mathbf{0.8656 \pm 0.0182}$ & \textbf{0.0} & 13.52 / 15.36 & 611.5 \\
-    (c) \textbf{Laya System~1 (L-BFGS + Policy)} & $\mathbf{86.81 \pm 0.98}$ & $\mathbf{0.8660 \pm 0.0102}$ & $\mathbf{0.8457 \pm 0.0141}$ & $\mathbf{0.8656 \pm 0.0182}$ & \textbf{0.0} & 13.52 / 15.36 & 611.5 \\
+    (a) \texttt{mmBERT-base} Heads Only ($T{=}1$) & $85.42 \pm 0.57$ & $0.8533 \pm 0.0058$ & $0.7976 \pm 0.0089$ & $0.7564 \pm 0.0091$ & \textbf{0.0} & 12.47 / 15.26 & 612.9 \\
+    (b) \texttt{mmBERT-base} Uncal.\ + Policy ($T{=}1$) & $86.81 \pm 0.98$ & $0.8660 \pm 0.0102$ & $0.8457 \pm 0.0141$ & $0.8656 \pm 0.0182$ & \textbf{0.0} & 13.42 / 16.38 & 612.9 \\
+    (c) \textbf{Laya System~1 (L-BFGS + Policy)} & $86.81 \pm 0.98$ & $0.8660 \pm 0.0102$ & $0.8457 \pm 0.0141$ & $0.8656 \pm 0.0182$ & \textbf{0.0} & \textbf{13.42} / \textbf{16.38} & \textbf{612.9} \\
     \bottomrule
   \end{tabular}%
   }
 \end{table}
 
-The factorial ablation cleanly separates each mechanism's contribution:
+Table~\ref{tab:main_results} clarifies both the Pareto frontier and the internal mechanics of Laya System~1:
 \begin{enumerate}
-  \item \textbf{Schema-prompted 1.5B decoder vs.\ fine-tuned encoder:} Providing explicit route definitions boosts zero-shot \texttt{Qwen2.5-1.5B-Instruct} to $72.22\%$ raw accuracy and $76.39\%$ when assisted by $\mathcal{G}_{\mathrm{det}}$, but requires 32.24 generated tokens, \textbf{775.79\,ms} median latency, and 2,976.8\,MiB VRAM. Trained on 432 examples, \texttt{mmBERT-base} reaches $86.81\% \pm 0.98\%$ policy accuracy (+10.42 points over guard-assisted 1.5B) at \textbf{13.52\,ms} end-to-end latency ($57.4\times$ faster) and \textbf{611.5\,MiB} inference VRAM ($4.87\times$ smaller).
-  \item \textbf{Structural gain of the Three-Way Policy (Stage a $\to$ b):} Coupling neural heads with $\mathcal{G}_{\mathrm{det}}$ and route/gate precedence raises privacy F1 from $0.7976$ to \textbf{0.8457} ($+4.8$ points via deterministic IBAN/token/NIR catches) and injection F1 from $0.7564$ to \textbf{0.8656} ($+10.9$ points via union of the binary injection head and \texttt{reject\_injection} route head), while adding $<1$\,ms CPU overhead (12.54\,ms $\to$ 13.52\,ms).
-  \item \textbf{Selective-risk gain of L-BFGS Calibration (Stage b $\to$ c):} Because temperature scaling ($T^* > 0$) preserves $\arg\max_c z_c^{(r)}$ and the $z_{\mathrm{inj}} = 0$ boundary at $\tau_{\mathrm{inj}} = 0.50$, Stage~(b) and Stage~(c) share identical top-1 accuracy ($86.81\%$) and injection F1 ($0.8656$), while L-BFGS acts specifically on probabilistic reliability and selective auto-acceptance (Table~\ref{tab:calibration}).
+  \item \textbf{Zero-shot 1.5B vs.\ Laya System~1:} Out-of-the-box schema-prompted \path{Qwen2.5-1.5B-Instruct} reaches $72.22\%$ raw accuracy ($76.39\%$ with $\mathcal{G}_{\mathrm{det}}$) while requiring 32.24 generated tokens, \textbf{718.46\,ms} median latency, and 2,976.8\,MiB VRAM. Laya System~1 improves accuracy by $+10.42$ points over guard-assisted zero-shot 1.5B while running \textbf{$53.5\times$ faster} end-to-end (13.42\,ms) in \textbf{$4.86\times$ less VRAM} (612.9\,MiB).
+  \item \textbf{Supervised LoRA 1.5B vs.\ Frugal Co-Residency:} When fine-tuned via LoRA on $\mathcal{D}_{\mathrm{train}}$, the $5\times$ larger 1.5B code-pretrained decoder reaches $93.06\%$ accuracy in generative mode and $90.28\%$ as a 0-token last-token classifier. However, generative LoRA still incurs \textbf{520.88\,ms} median latency ($38.8\times$ slower than Laya System~1), and \emph{both} 1.5B LoRA variants lock \textbf{3,202.6--3,202.8\,MiB of VRAM} ($5.23\times$ more than Laya System~1). On an 8\,GB consumer GPU, dedicating 3.2\,GB to the router prevents co-residency with a 4-bit quantized 7B local worker ($\approx 4.8\text{--}5.4$\,GB), whereas Laya System~1's 612.9\,MiB footprint leaves $>7.3$\,GB free. Notably, Laya System~1 also outperforms the 0-token causal 1.5B classifier on prompt-injection F1 (\textbf{0.8656 vs.\ 0.8000}, $28.55$\,ms vs.\ $12.47$\,ms pure forward), reflecting the advantage of bidirectional attention when injection payloads precede benign framing.
+  \item \textbf{Disentangling Policy Guards from L-BFGS Calibration (Stages a--c):} Adding $\mathcal{G}_{\mathrm{det}}$ and three-way precedence (Stage a $\to$ b) lifts privacy F1 by $+4.8$ points ($0.7976 \to 0.8457$) and injection F1 by $+10.9$ points ($0.7564 \to 0.8656$) for $<1$\,ms overhead. Because scalar rescaling $T^* > 0$ preserves $\arg\max_c z_c^{(r)}$ and the symmetric $z_{\mathrm{inj}} = 0$ boundary ($\tau_{\mathrm{inj}}=0.50$), Stages~(b) and~(c) have identical top-1 accuracy and F1 while L-BFGS improves probabilistic calibration and selective risk (Table~\ref{tab:calibration}).
 \end{enumerate}
 
 \subsection{Probabilistic Calibration and Risk-Coverage Trade-Off}
 
-Table~\ref{tab:calibration} reports proper scoring rules, calibration errors, auto-accept coverage, and post-policy false auto-acceptances ($\texttt{action} = \texttt{auto\_accept}$ with $\hat{r} \neq y_r$) across 3 seeds on \texttt{mmBERT-base} alongside the repository's synthetic overconfident-logit control (\path{results/benchmark_cuda_sm89.json}).
+Table~\ref{tab:calibration} reports proper scoring rules, calibration errors, auto-accept coverage, and post-policy false auto-acceptances ($\texttt{action} = \texttt{auto\_accept}$ with $\hat{r} \neq y_r$).
 
 \begin{table}[t]
   \centering
-  \caption{Impact of post-hoc L-BFGS temperature scaling fitted on $\mathcal{D}_{\mathrm{cal}}$ ($N=144$) and evaluated on $\mathcal{D}_{\mathrm{test}}$ ($N=144$). Top: 3-seed mean $\pm$ std on \texttt{mmBERT-base} with Three-Way Policy ($\tau_{\mathrm{acc}} = 0.72$). Bottom: deterministic synthetic overconfident-logit benchmark.}
+  \caption{Post-hoc L-BFGS temperature scaling fitted on $\mathcal{D}_{\mathrm{cal}}$ ($N=144$) and evaluated on $\mathcal{D}_{\mathrm{test}}$ ($N=144$). Top: 3-seed mean $\pm$ std on \texttt{mmBERT-base} ($\tau_{\mathrm{acc}} = 0.72$) and single-forward 1.5B LoRA (\texttt{seed=42}). Bottom: deterministic synthetic overconfident-logit control.}
   \label{tab:calibration}
   \resizebox{\linewidth}{!}{%
   \begin{tabular}{@{}lccccccc@{}}
@@ -231,6 +233,7 @@ Table~\ref{tab:calibration} reports proper scoring rules, calibration errors, au
     \midrule
     \texttt{mmBERT} Uncal.\ + Policy & $1.00$ & $0.5986 \pm 0.0434$ & $0.2374 \pm 0.0067$ & $0.0662 \pm 0.0104$ & $0.0744 \pm 0.0083$ & $57.64\% \pm 1.70\%$ & $8.67 \pm 0.47$ / 144 \\
     \textbf{Laya System~1 (+ L-BFGS)} & $1.54 \pm 0.07$ & $\mathbf{0.5214 \pm 0.0211}$ & $\mathbf{0.2320 \pm 0.0040}$ & $\mathbf{0.0455 \pm 0.0136}$ & $\mathbf{0.0609 \pm 0.0155}$ & $51.39\% \pm 1.13\%$ & $\mathbf{6.00 \pm 0.82}$ / 144 \\
+    Qwen2.5-1.5B Single-Fwd LoRA & $0.8884$ & $0.3023$ & $0.1463$ & $0.0555$ & --- & $65.97\%$ & $6$ / 144 \\
     \midrule
     Synthetic Control ($T{=}1$) & $1.0000$ & $1.6049$ & $0.6311$ & $0.2423$ & $0.2423$ & --- & --- \\
     Synthetic Control (+ L-BFGS) & $2.6985$ & $\mathbf{1.0543}$ & $\mathbf{0.5230}$ & $\mathbf{0.0553}$ & $\mathbf{0.0628}$ & --- & --- \\
@@ -239,36 +242,36 @@ Table~\ref{tab:calibration} reports proper scoring rules, calibration errors, au
   }
 \end{table}
 
-Across all three seeds, L-BFGS converges reliably ($T^* = 1.543 \pm 0.070$) and improves every mean calibration metric on $\mathcal{D}_{\mathrm{test}}$: NLL drops by \textbf{12.9\%} ($0.5986 \to 0.5214$), Brier score drops from $0.2374$ to $0.2320$, $\mathrm{ECE}_{10}$ drops by \textbf{31.3\%} ($0.0662 \to 0.0455$), and $\mathrm{ECE}_{15}$ drops by \textbf{18.1\%} ($0.0744 \to 0.0609$). \emph{(Because $\mathrm{MCE}_B$ takes a hard maximum over bins that may contain a single sample at $N=144$, $\mathrm{MCE}_{10}$ exhibits high finite-sample variance on \texttt{mmBERT-base}: $0.3319 \pm 0.0443 \to 0.4761 \pm 0.1838$, whereas on the higher-entropy synthetic control $\mathrm{MCE}_{10}$ drops from $0.6365$ to $0.1514$ and $\mathrm{MCE}_{15}$ from $0.5675$ to $0.1682$.)} In terms of selective routing at $\hat{p}(x) \ge \tau_{\mathrm{acc}} = 0.72$, tempering overconfident predictions shifts $6.25\%$ of borderline queries to \texttt{escalate} (coverage $57.64\% \to 51.39\%$), cutting post-policy false auto-acceptances by \textbf{30.8\%} ($8.67 \to 6.00$ queries) while maintaining a low $8.33\% \pm 1.70\%$ cloud-leak rate across all restricted test prompts.
+On \texttt{mmBERT-base}, L-BFGS ($T^* = 1.543 \pm 0.070$) reduces mean NLL by \textbf{12.9\%} ($0.5986 \to 0.5214$), $\mathrm{ECE}_{10}$ by \textbf{31.3\%} ($0.0662 \to 0.0455$---achieving tighter top-label calibration than the 1.5B LoRA classifier's $0.0555$), and $\mathrm{ECE}_{15}$ by \textbf{18.1\%} ($0.0744 \to 0.0609$). \emph{(Because $\mathrm{MCE}_B$ takes a hard maximum over sparse bins at $N=144$, $\mathrm{MCE}_{10}$ shows high finite-sample variance on \texttt{mmBERT-base}: $0.3319 \pm 0.0443 \to 0.4761 \pm 0.1838$, whereas on the synthetic control $\mathrm{MCE}_{10}$ drops from $0.6365$ to $0.1514$ and $\mathrm{MCE}_{15}$ from $0.5675$ to $0.1682$.)} Tempering overconfident logits shifts $6.25\%$ of borderline queries to \texttt{escalate} (coverage $57.64\% \to 51.39\%$), cutting post-policy false auto-acceptances by \textbf{30.8\%} ($8.67 \to 6.00$ queries) and keeping restricted cloud leaks at $8.33\% \pm 1.70\%$.
 
 % ============================================================================
-\section{Hardware Profiling: ONNX Runtime CUDA vs.\ PyTorch \texttt{bf16} SDPA}
+\section{Hardware Profiling: PyTorch \texttt{bf16} SDPA vs.\ ONNX \texttt{fp32} and \texttt{fp16}}
 \label{sec:hardware}
 
-To evaluate how execution engine, numerical precision, and attention fusion interact on consumer Ada silicon (\texttt{sm89}), we profile single-query ($B=1$) latency under a unified protocol (\texttt{warmup=30}, \texttt{runs=100}, identical shared NumPy input tensors) for: (i)~the 22-layer \texttt{mmBERT-base} router (comparing static-graph \texttt{float32} ONNX Runtime \texttt{CUDAExecutionProvider} up to its exported nominal limit $L=1024$ against eager PyTorch \texttt{bfloat16} SDPA up to $L=2048$); and (ii)~a 12-layer uniform full-attention control (\texttt{warmup=40}, \texttt{runs=100}) verifying numerical parity between PyTorch \texttt{bfloat16} and ONNX \texttt{float32} across all $L \in \{128, \dots, 2048\}$. Note that PyTorch timings measure on-device execution whereas standard \texttt{session.run} in ONNX Runtime includes host-to-device array transfers, reflecting standard Python deployment APIs.
+To isolate the respective roles of static-graph dispatch, half-precision Tensor Cores, and fused attention on Ada silicon (\texttt{sm89}), we profile single-query ($B=1$) latency on identical shared NumPy inputs across three CUDA configurations: (1)~eager PyTorch \texttt{bfloat16} native SDPA; (2)~ONNX Runtime CUDA \texttt{float32}; and (3)~ONNX Runtime CUDA \texttt{float16} (converted with I/O types preserved). Both the 22-layer \texttt{mmBERT-base} router (\texttt{warmup=30}, \texttt{runs=100}; static ONNX nominal limit $L=1024$) and the 12-layer uniform full-attention control (\texttt{warmup=40}, \texttt{runs=100} up to $L=2048$) are benchmarked.
 
 \begin{table}[t]
   \centering
-  \caption{Single-query ($B=1$) GPU latency on RTX~4070 Laptop 8\,GB (\texttt{sm89}) using identical shared NumPy inputs. Top: 22-layer \texttt{mmBERT-base} (unified evaluation JSON; static ONNX nominal max length is 1024). Bottom: 12-layer uniform full-attention control (shared-tensor benchmark JSON, max $|\Delta z| \le 0.0076$).}
+  \caption{Single-query ($B=1$) median / p95 GPU latency (ms) across PyTorch \texttt{bfloat16} SDPA, ONNX \texttt{float32}, and ONNX \texttt{float16} on RTX~4070 Laptop 8\,GB (\texttt{sm89}) using identical shared NumPy inputs. Bottom control verifies numerical parity against PyTorch \texttt{bfloat16} ($\max |\Delta z| \le 0.0095$ for \texttt{fp32}, $\le 0.0096$ for \texttt{fp16}).}
   \label{tab:hardware}
   \resizebox{\linewidth}{!}{%
   \begin{tabular}{@{}lrrrrrr@{}}
     \toprule
-    \textbf{Backbone \& Sequence Length $L$} & \textbf{PyTorch \texttt{bf16} p50} & \textbf{PyTorch p95} & \textbf{ONNX \texttt{fp32} p50} & \textbf{ONNX p95} & \textbf{Faster Configuration} & \textbf{PyTorch VRAM} \\
+    \textbf{Backbone \& Length $L$} & \textbf{PyTorch \texttt{bf16} (p50 / p95)} & \textbf{ONNX \texttt{fp32} (p50 / p95)} & \textbf{ONNX \texttt{fp16} (p50 / p95)} & \textbf{Fastest Engine} & \textbf{PyTorch VRAM} \\
     \midrule
-    \multicolumn{7}{@{}l}{\emph{22-Layer \texttt{mmBERT-base} (306.95M params, alternating 3:1 sliding/global attention)}} \\
-    $L = 128$  & 15.25\,ms & 21.26\,ms & \textbf{10.07\,ms} & 13.14\,ms & ONNX \texttt{fp32} ($1.51\times$) & 613.4\,MiB \\
-    $L = 256$  & 13.71\,ms & 15.24\,ms & \textbf{11.46\,ms} & 13.01\,ms & ONNX \texttt{fp32} ($1.20\times$) & 616.3\,MiB \\
-    $L = 512$  & \textbf{13.67\,ms} & 15.38\,ms & 18.11\,ms & 19.12\,ms & PyTorch \texttt{bf16} ($1.32\times$) & 622.4\,MiB \\
-    $L = 1024$ & \textbf{18.42\,ms} & 23.24\,ms & 56.82\,ms & 58.38\,ms & PyTorch \texttt{bf16} ($3.08\times$) & 636.4\,MiB \\
-    $L = 2048$ & \textbf{38.63\,ms} & 39.98\,ms & --- & --- & PyTorch \texttt{bf16} SDPA & 677.6\,MiB \\
+    \multicolumn{6}{@{}l}{\emph{22-Layer \texttt{mmBERT-base} (306.95M params, alternating 3:1 sliding/global attention)}} \\
+    $L = 128$  & 13.94 / 16.17 & 10.43 / 15.58 & \textbf{10.42} / \textbf{12.95} & ONNX \texttt{fp16} ($1.34\times$ vs.\ PT) & 614.8\,MiB \\
+    $L = 256$  & 12.70 / 15.39 & 11.33 / 14.22 & \textbf{10.30} / \textbf{13.67} & ONNX \texttt{fp16} ($1.23\times$ vs.\ PT) & 617.7\,MiB \\
+    $L = 512$  & \textbf{12.45} / 14.89 & 17.87 / 18.77 & 12.87 / \textbf{14.39} & PyTorch \texttt{bf16} ($1.03\times$ vs.\ \texttt{fp16}) & 623.6\,MiB \\
+    $L = 1024$ & \textbf{17.50} / \textbf{18.86} & 56.13 / 57.34 & 30.44 / 32.12 & PyTorch \texttt{bf16} ($1.74\times$ vs.\ \texttt{fp16}) & 636.0\,MiB \\
+    $L = 2048$ & \textbf{37.33} / \textbf{38.67} & --- & --- & PyTorch \texttt{bf16} SDPA & 678.9\,MiB \\
     \midrule
-    \multicolumn{7}{@{}l}{\emph{12-Layer Uniform Full-Attention Control (shared input tensors, max $|\Delta z| \in [0.0028, 0.0076]$)}} \\
-    $L = 128$  & \textbf{3.41\,ms}  & 5.10\,ms  & 4.76\,ms  & 6.72\,ms  & PyTorch \texttt{bf16} ($1.40\times$) & 229.8\,MiB \\
-    $L = 256$  & \textbf{3.76\,ms}  & 5.61\,ms  & 5.35\,ms  & 6.01\,ms  & PyTorch \texttt{bf16} ($1.42\times$) & 233.6\,MiB \\
-    $L = 512$  & \textbf{4.19\,ms}  & 4.69\,ms  & 9.05\,ms  & 9.49\,ms  & PyTorch \texttt{bf16} ($2.16\times$) & 238.8\,MiB \\
-    $L = 1024$ & \textbf{8.21\,ms}  & 8.56\,ms  & 24.34\,ms & 25.76\,ms & PyTorch \texttt{bf16} ($2.96\times$) & 251.4\,MiB \\
-    $L = 2048$ & \textbf{17.67\,ms} & 18.08\,ms & 69.15\,ms & 69.73\,ms & PyTorch \texttt{bf16} ($3.91\times$) & 274.8\,MiB \\
+    \multicolumn{6}{@{}l}{\emph{12-Layer Uniform Full-Attention Control (shared inputs, max $|\Delta z| \le 0.0096$)}} \\
+    $L = 128$  & \textbf{2.75} / \textbf{3.45} & 4.55 / 5.41 & 3.84 / 5.19 & PyTorch \texttt{bf16} ($1.40\times$ vs.\ \texttt{fp16}) & 229.8\,MiB \\
+    $L = 256$  & \textbf{3.03} / \textbf{3.93} & 5.40 / 5.99 & 3.96 / 5.70 & PyTorch \texttt{bf16} ($1.31\times$ vs.\ \texttt{fp16}) & 233.6\,MiB \\
+    $L = 512$  & \textbf{4.02} / \textbf{4.26} & 8.85 / 9.24 & 5.92 / 6.86 & PyTorch \texttt{bf16} ($1.47\times$ vs.\ \texttt{fp16}) & 238.8\,MiB \\
+    $L = 1024$ & \textbf{8.16} / \textbf{8.45} & 24.32 / 25.08 & 13.48 / 13.89 & PyTorch \texttt{bf16} ($1.65\times$ vs.\ \texttt{fp16}) & 251.4\,MiB \\
+    $L = 2048$ & \textbf{17.88} / \textbf{18.31} & 68.12 / 68.80 & 35.85 / 36.47 & PyTorch \texttt{bf16} ($2.01\times$ vs.\ \texttt{fp16}) & 274.8\,MiB \\
     \bottomrule
   \end{tabular}%
   }
@@ -278,15 +281,15 @@ To evaluate how execution engine, numerical precision, and attention fusion inte
   \centering
   \begin{tikzpicture}
     \begin{axis}[
-      width=0.82\linewidth,
-      height=5.8cm,
+      width=0.84\linewidth,
+      height=6.0cm,
       xlabel={Sequence Length $L$ (tokens)},
       ylabel={Median Latency p50 (ms)},
       xmode=log,
       log basis x=2,
       xtick={128,256,512,1024,2048},
       xticklabels={128,256,512,1024,2048},
-      ymin=0, ymax=62,
+      ymin=0, ymax=60,
       grid=both,
       grid style={dashed,gray!30},
       legend pos=north west,
@@ -294,36 +297,44 @@ To evaluate how execution engine, numerical precision, and attention fusion inte
       font=\small
     ]
       \addplot[color=oiBlue, mark=*, line width=1.3pt] coordinates {
-        (128, 15.25) (256, 13.71) (512, 13.67) (1024, 18.42) (2048, 38.63)
+        (128, 13.94) (256, 12.70) (512, 12.45) (1024, 17.50) (2048, 37.33)
       };
       \addlegendentry{\texttt{mmBERT-base} PyTorch \texttt{bf16} SDPA}
 
+      \addplot[color=oiGreen, mark=triangle*, line width=1.3pt] coordinates {
+        (128, 10.42) (256, 10.30) (512, 12.87) (1024, 30.44)
+      };
+      \addlegendentry{\texttt{mmBERT-base} ONNX Runtime CUDA (\texttt{fp16})}
+
       \addplot[color=oiOrange, mark=square*, dashed, line width=1.3pt] coordinates {
-        (128, 10.07) (256, 11.46) (512, 18.11) (1024, 56.82)
+        (128, 10.43) (256, 11.33) (512, 17.87) (1024, 56.13)
       };
       \addlegendentry{\texttt{mmBERT-base} ONNX Runtime CUDA (\texttt{fp32})}
 
-      \draw[dotted, thick, oiGray] (axis cs:323,0) -- (axis cs:323,62)
-        node[pos=0.78, right, font=\footnotesize, text=oiGray] {Crossover ($L \approx 323$)};
+      \draw[dotted, thick, oiOrange] (axis cs:294,0) -- (axis cs:294,26)
+        node[pos=0.92, left, font=\scriptsize, text=oiOrange] {$L \approx 294$};
+      \draw[dotted, thick, oiGreen] (axis cs:462,0) -- (axis cs:462,26)
+        node[pos=0.92, right, font=\scriptsize, text=oiGreen] {$L \approx 462$};
     \end{axis}
   \end{tikzpicture}
-  \caption{Latency crossover on \texttt{mmBERT-base} (22 layers, 306.95M params, RTX~4070 Laptop \texttt{sm89}). Static-graph \texttt{float32} ONNX Runtime CUDA amortizes Python/ATen kernel-launch overhead on short sequences ($L \le 256$, 10.07\,ms at $L=128$), whereas fused PyTorch \texttt{bfloat16} SDPA dominates above $L \approx 323$ ($3.08\times$ faster at $L=1024$).}
+  \caption{Three-curve latency crossover on \texttt{mmBERT-base} (22 layers, 306.95M params, RTX~4070 Laptop \texttt{sm89}). Converting the ONNX graph from \texttt{float32} to \texttt{float16} cuts $L=1024$ latency by $1.84\times$ (56.13\,ms $\to$ 30.44\,ms) and shifts the static-graph crossover rightward from $L \approx 294$ to $L \approx 462$. Above $L \approx 462$, fused PyTorch \texttt{bfloat16} SDPA dominates unfused \texttt{fp16} ONNX ($1.74\times$ faster at $L=1024$).}
   \label{fig:crossover}
 \end{figure}
 
-Table~\ref{tab:hardware} and Figure~\ref{fig:crossover} highlight an important deployment nuance: this comparison contrasts \emph{static-graph \texttt{float32} unfused execution} against \emph{eager \texttt{bfloat16} Tensor-Core fused SDPA}:
+The three-regime profile in Table~\ref{tab:hardware} and Figure~\ref{fig:crossover} cleanly separates precision from kernel fusion:
 \begin{itemize}
-  \item \textbf{Dispatch-bound short sequences ($L \le 256$ on 22-layer ModernBERT):} At small sequence lengths, arithmetic work per kernel is tiny, leaving eager PyTorch bound by Python/ATen kernel-launch overhead across 22 alternating sliding/global layers ($\approx 13.7\text{--}15.3$\,ms). Even in \texttt{float32} without \texttt{IOBinding}, ONNX Runtime's C++ graph executor eliminates Python dispatch to reach \textbf{10.07\,ms} at $L=128$ ($1.51\times$ faster) and \textbf{11.46\,ms} at $L=256$.
-  \item \textbf{Memory- and compute-bound longer sequences ($L \ge 512$):} Unfused \texttt{opset=17} \texttt{float32} ONNX graphs materialize quadratic $O(L^2)$ attention tensors in global memory and insert host-device \texttt{Memcpy} shape nodes (3 nodes in \texttt{mmBERT-base}, 12 in standard trace exports), pushing latency to 56.82\,ms at $L=1024$. PyTorch \texttt{bfloat16} dispatches fused FlashAttention-2 / SDPA kernels \cite{dao2024flashattention2} on \texttt{sm89} Tensor Cores, keeping latency flat through $L=512$ (\textbf{13.67\,ms}) and scaling cleanly to \textbf{18.42\,ms} ($L=1024$, $3.08\times$ faster) and \textbf{38.63\,ms} ($L=2048$, 677.6\,MiB VRAM). Exporting ONNX graphs in \texttt{fp16} with fused multi-head attention or TensorRT execution providers represents a natural extension to shift the crossover rightward.
+  \item \textbf{Launch-bound regime ($L \le 256$):} At $L=128$, \texttt{fp32} and \texttt{fp16} ONNX achieve identical median latency (10.43\,ms vs.\ 10.42\,ms, beating eager PyTorch's 13.94\,ms by $1.34\times$), proving that short-prompt execution on 22-layer ModernBERT is bottlenecked by Python/ATen kernel-launch overhead rather than arithmetic bandwidth. At $L=256$, Tensor Cores give \texttt{fp16} ONNX the lowest overall latency (\textbf{10.30\,ms}).
+  \item \textbf{Precision shift at medium length ($L = 512$):} Converting ONNX from \texttt{fp32} to \texttt{fp16} drops $L=512$ latency by $28.0\%$ (17.87\,ms $\to$ 12.87\,ms), nearly matching PyTorch \texttt{bfloat16} SDPA (12.45\,ms) and shifting the crossover point by $+57\%$ in sequence length ($L \approx 294 \to L \approx 462$).
+  \item \textbf{Attention-fusion regime ($L \ge 1024$):} While \texttt{fp16} ONNX halves memory traffic relative to \texttt{fp32} ONNX ($1.84\times$ speedup at $L=1024$ on \texttt{mmBERT-base}; $1.90\times$ at $L=2048$ on the 12-layer control), the graph still materializes quadratic $O(L^2)$ attention matrices and host-device \texttt{Memcpy} shape nodes. Fused FlashAttention-2 / SDPA in PyTorch \texttt{bfloat16} \cite{dao2024flashattention2} eliminates global-memory attention reads/writes, remaining \textbf{$1.74\times$ faster} than \texttt{fp16} ONNX at $L=1024$ (17.50\,ms vs.\ 30.44\,ms) and scaling to $L=2048$ in 37.33\,ms.
 \end{itemize}
 
 % ============================================================================
 \section{Limitations, Ethics, and Reproducibility}
 \label{sec:discussion}
 
-\paragraph{Limitations.} First, while our 720-example synthetic benchmark enforces strict \texttt{group\_id} partitioning across 120 families, the held-out test split comprises $N_{\mathrm{eff}} = 24$ unseen families ($N=144$ surface queries), and three routes (\texttt{local\_search}, \texttt{code\_edit}, \texttt{web\_browse}) share 10 bilingual syntactic frames across splits. Second, our 1.5B LLM baseline is evaluated in a schema-prompted zero-shot setting without supervised LoRA fine-tuning or single-token log-probability classification; fine-tuning a 1.5B decoder on $\mathcal{D}_{\mathrm{train}}$ would narrow the accuracy gap while retaining its higher VRAM footprint ($4.87\times$) and prefill cost. Third, expanding \emph{training} coverage to thousands of organic adversarial examples is needed to raise recall on novel obfuscated injections, whereas expanding the \emph{calibration} split ($N_{\mathrm{cal}} \ge 1{,}000$) is needed to suppress finite-sample bin variance in $\mathrm{MCE}_B$ and enable systematic threshold tuning on $\mathcal{D}_{\mathrm{cal}}$.
+\paragraph{Limitations.} First, while our 720-example synthetic benchmark enforces strict \texttt{group\_id} partitioning across 120 families, the held-out test split comprises $N_{\mathrm{eff}} = 24$ unseen families ($N=144$ surface queries), and three routes (\texttt{local\_search}, \texttt{code\_edit}, \texttt{web\_browse}) share 10 bilingual syntactic frames across splits. Second, our supervised LoRA experiments confirm a clear capacity-versus-frugality trade-off: a $5\times$ larger 1.5B decoder fine-tuned on $\mathcal{D}_{\mathrm{train}}$ achieves $3.5\text{--}6.2$ higher accuracy points than 307M \texttt{mmBERT-base}, so applications with unconstrained server VRAM ($>24$\,GB) and relaxed latency budgets may favor a fine-tuned 1.5B classifier, whereas memory-constrained edge/laptop deployments ($8$\,GB VRAM) require Laya System~1's $5.23\times$ smaller footprint and superior bidirectional injection F1. Third, scaling \emph{training} data to thousands of organic prompts is required to boost recall on obfuscated injections, while scaling $\mathcal{D}_{\mathrm{cal}}$ ($N_{\mathrm{cal}} \ge 1{,}000$) is needed to stabilize finite-sample $\mathrm{MCE}_B$ and tune decision thresholds jointly on $\mathcal{D}_{\mathrm{cal}}$.
 
-\paragraph{Licensing and Reproducibility.} All source code, L-BFGS calibration routines, deterministic guards, and evaluation harnesses are licensed under \textbf{GNU AGPL-3.0-or-later}, and the synthetic bilingual dataset is licensed under \textbf{CC BY-SA 4.0}. Every number in Tables~\ref{tab:main_results}--\ref{tab:hardware} and Figure~\ref{fig:crossover} is deterministically traceable to tracked outputs (\path{results/public_evaluation_sm89.json} and \path{results/benchmark_cuda_sm89.json}) produced by \path{scripts/generate_synthetic_dataset.py}, \path{scripts/benchmark_inference.py}, and \path{scripts/evaluate_public_baselines.py}.
+\paragraph{Licensing and Reproducibility.} All source code, LoRA/L-BFGS modules, deterministic guards, and evaluation harnesses are licensed under \textbf{GNU AGPL-3.0-or-later}, and the synthetic bilingual dataset is licensed under \textbf{CC BY-SA 4.0}. Every number in Tables~\ref{tab:main_results}--\ref{tab:hardware} and Figure~\ref{fig:crossover} is deterministically traceable to tracked outputs (\path{results/public_evaluation_sm89.json} and \path{results/benchmark_cuda_sm89.json}) produced by \path{scripts/generate_synthetic_dataset.py}, \path{scripts/benchmark_inference.py}, and \path{scripts/evaluate_public_baselines.py}.
 
 \bibliographystyle{plainnat}
 \bibliography{references}

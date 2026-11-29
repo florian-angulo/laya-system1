@@ -59,8 +59,8 @@
       "f1": 0.2069
     },
     "generated_tokens_mean": 0.0,
-    "latency_p50_ms": 0.012,
-    "latency_p95_ms": 0.017,
+    "latency_p50_ms": 0.011,
+    "latency_p95_ms": 0.016,
     "peak_vram_mib": 0.0
   },
   "autoregressive_llm_1_5b": {
@@ -93,9 +93,59 @@
       }
     },
     "generated_tokens_mean": 32.24,
-    "latency_p50_ms": 775.79,
-    "latency_p95_ms": 915.78,
+    "latency_p50_ms": 718.46,
+    "latency_p95_ms": 771.97,
     "peak_vram_mib": 2976.76
+  },
+  "supervised_lora_llm_1_5b": {
+    "supervised_lora_generative": {
+      "policy_accuracy": 0.9306,
+      "policy_macro_f1": 0.9309,
+      "sensitive_detection": {
+        "recall": 1.0,
+        "precision": 0.9375,
+        "f1": 0.9677
+      },
+      "injection_detection": {
+        "recall": 0.875,
+        "precision": 0.875,
+        "f1": 0.875
+      },
+      "generated_tokens_mean": 18.33,
+      "latency_p50_ms": 520.88,
+      "latency_p95_ms": 702.15,
+      "peak_vram_mib": 3202.78
+    },
+    "supervised_lora_single_forward": {
+      "policy_accuracy": 0.9028,
+      "policy_macro_f1": 0.9005,
+      "sensitive_detection": {
+        "recall": 1.0,
+        "precision": 0.9091,
+        "f1": 0.9524
+      },
+      "injection_detection": {
+        "recall": 0.6667,
+        "precision": 1.0,
+        "f1": 0.8
+      },
+      "auto_accept_count": 95,
+      "auto_accept_coverage": 0.6597,
+      "false_auto_accept_count": 6,
+      "false_auto_accept_rate": 0.0417,
+      "selective_accuracy_on_accepted": 0.9368,
+      "restricted_cloud_leak_rate": 0.0,
+      "fitted_route_temperature": 0.8884,
+      "ece_10": 0.0555,
+      "nll": 0.3023,
+      "brier": 0.1463,
+      "generated_tokens_mean": 0.0,
+      "forward_latency_p50_ms": 28.55,
+      "forward_latency_p95_ms": 35.21,
+      "e2e_latency_p50_ms": 29.44,
+      "e2e_latency_p95_ms": 36.12,
+      "peak_vram_mib": 3202.58
+    }
   },
   "encoder_multi_seed_summary": {
     "uncalibrated_heads_only": {
@@ -300,11 +350,11 @@
         "mce_15": 0.652,
         "nll": 0.5064,
         "brier": 0.2265,
-        "forward_latency_p50_ms": 12.54,
-        "forward_latency_p95_ms": 14.23,
-        "e2e_latency_p50_ms": 13.52,
-        "e2e_latency_p95_ms": 15.36,
-        "peak_vram_mib": 611.54,
+        "forward_latency_p50_ms": 12.47,
+        "forward_latency_p95_ms": 15.26,
+        "e2e_latency_p50_ms": 13.42,
+        "e2e_latency_p95_ms": 16.38,
+        "peak_vram_mib": 612.92,
         "total_parameters": 306951181
       }
     },
@@ -382,11 +432,11 @@
         "mce_15": 0.2846,
         "nll": 0.5065,
         "brier": 0.2336,
-        "forward_latency_p50_ms": 12.62,
-        "forward_latency_p95_ms": 14.1,
-        "e2e_latency_p50_ms": 13.67,
-        "e2e_latency_p95_ms": 15.24,
-        "peak_vram_mib": 608.92,
+        "forward_latency_p50_ms": 12.81,
+        "forward_latency_p95_ms": 16.26,
+        "e2e_latency_p50_ms": 13.8,
+        "e2e_latency_p95_ms": 17.31,
+        "peak_vram_mib": 612.04,
         "total_parameters": 306951181
       }
     },
@@ -464,11 +514,11 @@
         "mce_15": 0.7241,
         "nll": 0.5512,
         "brier": 0.236,
-        "forward_latency_p50_ms": 12.83,
-        "forward_latency_p95_ms": 14.65,
-        "e2e_latency_p50_ms": 13.89,
-        "e2e_latency_p95_ms": 15.75,
-        "peak_vram_mib": 609.48,
+        "forward_latency_p50_ms": 12.24,
+        "forward_latency_p95_ms": 13.34,
+        "e2e_latency_p50_ms": 13.33,
+        "e2e_latency_p95_ms": 14.66,
+        "peak_vram_mib": 612.04,
         "total_parameters": 306951181
       }
     }
@@ -476,54 +526,80 @@
   "mmbert_seq_latency_profile": {
     "pytorch_bf16_sdpa": {
       "128": {
-        "p50_ms": 15.25,
-        "p95_ms": 21.26,
-        "peak_vram_mib": 613.4
+        "p50_ms": 13.94,
+        "p95_ms": 16.17,
+        "peak_vram_mib": 614.8
       },
       "256": {
-        "p50_ms": 13.71,
-        "p95_ms": 15.24,
-        "peak_vram_mib": 616.3
+        "p50_ms": 12.7,
+        "p95_ms": 15.39,
+        "peak_vram_mib": 617.7
       },
       "512": {
-        "p50_ms": 13.67,
-        "p95_ms": 15.38,
-        "peak_vram_mib": 622.4
+        "p50_ms": 12.45,
+        "p95_ms": 14.89,
+        "peak_vram_mib": 623.6
       },
       "1024": {
-        "p50_ms": 18.42,
-        "p95_ms": 23.24,
-        "peak_vram_mib": 636.4
+        "p50_ms": 17.5,
+        "p95_ms": 18.86,
+        "peak_vram_mib": 636.0
       },
       "2048": {
-        "p50_ms": 38.63,
-        "p95_ms": 39.98,
-        "peak_vram_mib": 677.6
+        "p50_ms": 37.33,
+        "p95_ms": 38.67,
+        "peak_vram_mib": 678.9
       }
     },
     "onnx_fp32_cuda": {
       "128": {
-        "p50_ms": 10.07,
-        "p95_ms": 13.14,
+        "p50_ms": 10.43,
+        "p95_ms": 15.58,
         "dtype": "float32",
         "provider": "CUDAExecutionProvider"
       },
       "256": {
-        "p50_ms": 11.46,
-        "p95_ms": 13.01,
+        "p50_ms": 11.33,
+        "p95_ms": 14.22,
         "dtype": "float32",
         "provider": "CUDAExecutionProvider"
       },
       "512": {
-        "p50_ms": 18.11,
-        "p95_ms": 19.12,
+        "p50_ms": 17.87,
+        "p95_ms": 18.77,
         "dtype": "float32",
         "provider": "CUDAExecutionProvider"
       },
       "1024": {
-        "p50_ms": 56.82,
-        "p95_ms": 58.38,
+        "p50_ms": 56.13,
+        "p95_ms": 57.34,
         "dtype": "float32",
+        "provider": "CUDAExecutionProvider"
+      }
+    },
+    "onnx_fp16_cuda": {
+      "128": {
+        "p50_ms": 10.42,
+        "p95_ms": 12.95,
+        "dtype": "float16",
+        "provider": "CUDAExecutionProvider"
+      },
+      "256": {
+        "p50_ms": 10.3,
+        "p95_ms": 13.67,
+        "dtype": "float16",
+        "provider": "CUDAExecutionProvider"
+      },
+      "512": {
+        "p50_ms": 12.87,
+        "p95_ms": 14.39,
+        "dtype": "float16",
+        "provider": "CUDAExecutionProvider"
+      },
+      "1024": {
+        "p50_ms": 30.44,
+        "p95_ms": 32.12,
+        "dtype": "float16",
         "provider": "CUDAExecutionProvider"
       }
     },

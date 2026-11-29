@@ -53,8 +53,8 @@ laya-system1-paper/
 │   ├── main.tex                        # Preprint LaTeX manuscript
 │   └── references.bib                  # Verified BibTeX bibliography
 ├── results/
-│   ├── benchmark_cuda_sm89.json        # Shared-tensor PyTorch bf16 vs ONNX fp32 control
-│   └── public_evaluation_sm89.json     # Multi-seed end-to-end evaluation & hardware profile
+│   ├── benchmark_cuda_sm89.json        # Shared-tensor PyTorch bf16 vs ONNX fp32/fp16 control
+│   └── public_evaluation_sm89.json     # Multi-seed + LoRA 1.5B + ONNX fp32/fp16 evaluation
 ├── data/synthetic_fr_en/
 │   ├── train.jsonl
 │   ├── cal.jsonl
