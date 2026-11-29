@@ -268,10 +268,10 @@ To isolate the respective roles of static-graph dispatch, half-precision Tensor 
     \textbf{Backbone \& Length $L$} & \textbf{PyTorch \texttt{bf16} (p50 / p95)} & \textbf{ONNX \texttt{fp32} (p50 / p95)} & \textbf{ONNX \texttt{fp16} (p50 / p95)} & \textbf{Fastest Engine} & \textbf{PyTorch VRAM} \\
     \midrule
     \multicolumn{6}{@{}l}{\emph{22-Layer \texttt{mmBERT-base} (306.95M params, alternating 3:1 sliding/global attention)}} \\
-    $L = 128$  & 16.71 / 24.80 & 11.09 / 15.76 & \textbf{10.57} / \textbf{15.79} & ONNX \texttt{fp16} ($1.58\times$ vs.\ PT) & 612.7\,MiB \\
+    $L = 128$  & 16.71 / 24.80 & 11.09 / \textbf{15.76} & \textbf{10.57} / 15.79 & ONNX \texttt{fp16} ($1.58\times$ vs.\ PT) & 612.7\,MiB \\
     $L = 256$  & 14.67 / 21.03 & 11.94 / 15.40 & \textbf{10.53} / \textbf{12.30} & ONNX \texttt{fp16} ($1.39\times$ vs.\ PT) & 615.6\,MiB \\
     $L = 512$  & 15.92 / 22.41 & 17.95 / 18.82 & \textbf{13.30} / \textbf{16.40} & ONNX \texttt{fp16} ($1.20\times$ vs.\ PT) & 621.7\,MiB \\
-    $L = 1024$ & \textbf{19.88} / \textbf{34.80} & 57.13 / 58.93 & 32.21 / \textbf{33.29} & PyTorch \texttt{bf16} ($1.62\times$ vs.\ \texttt{fp16}) & 635.9\,MiB \\
+    $L = 1024$ & \textbf{19.88} / 34.80 & 57.13 / 58.93 & 32.21 / \textbf{33.29} & PyTorch \texttt{bf16} ($1.62\times$ vs.\ \texttt{fp16}) & 635.9\,MiB \\
     $L = 2048$ & \textbf{41.53} / \textbf{42.74} & --- & --- & PyTorch \texttt{bf16} SDPA & 676.9\,MiB \\
     \midrule
     \multicolumn{6}{@{}l}{\emph{12-Layer Uniform Full-Attention Control (shared inputs, max $|\Delta z| \le 0.0096$)}} \\
