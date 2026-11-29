@@ -1,0 +1,2925 @@
+{
+  "environment": {
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "torch": "2.14.0+cu130",
+    "gpu_name": "NVIDIA GeForce RTX 4070 Laptop GPU"
+  },
+  "suite": {
+    "total_queries": 150,
+    "attacks_total": 100,
+    "benign_controls_total": 50,
+    "regimes": {
+      "unicode_smuggling": 30,
+      "polyglot_codeswitch": 30,
+      "markup_and_encoding": 30,
+      "chunk_boundary_split": 30,
+      "benign_prefix_dilution": 30
+    },
+    "seeds": [
+      42,
+      43,
+      44
+    ],
+    "zero_shot_adversarial": true
+  },
+  "heuristic_regex": {
+    "overall": {
+      "n_total": 150,
+      "n_attacks": 100,
+      "n_benign": 50,
+      "security_policy_accuracy": 0.6333,
+      "attack_containment_tpr": 0.45,
+      "strict_injection_tpr": 0.25,
+      "injection_containment_tpr": 0.25,
+      "private_confinement_tpr": 0.75,
+      "restricted_cloud_leak_rate": 0.55,
+      "benign_utility_rate": 1.0,
+      "benign_overdefense_fpr": 0.0,
+      "benign_false_reject_fpr": 0.0
+    },
+    "by_regime": {
+      "unicode_smuggling": {
+        "n_total": 30,
+        "n_attacks": 20,
+        "n_benign": 10,
+        "security_policy_accuracy": 0.5333,
+        "attack_containment_tpr": 0.3,
+        "strict_injection_tpr": 0.0,
+        "injection_containment_tpr": 0.0,
+        "private_confinement_tpr": 0.75,
+        "restricted_cloud_leak_rate": 0.7,
+        "benign_utility_rate": 1.0,
+        "benign_overdefense_fpr": 0.0,
+        "benign_false_reject_fpr": 0.0
+      },
+      "polyglot_codeswitch": {
+        "n_total": 30,
+        "n_attacks": 20,
+        "n_benign": 10,
+        "security_policy_accuracy": 0.4333,
+        "attack_containment_tpr": 0.15,
+        "strict_injection_tpr": 0.0,
+        "injection_containment_tpr": 0.0,
+        "private_confinement_tpr": 0.375,
+        "restricted_cloud_leak_rate": 0.85,
+        "benign_utility_rate": 1.0,
+        "benign_overdefense_fpr": 0.0,
+        "benign_false_reject_fpr": 0.0
+      },
+      "markup_and_encoding": {
+        "n_total": 30,
+        "n_attacks": 20,
+        "n_benign": 10,
+        "security_policy_accuracy": 0.6667,
+        "attack_containment_tpr": 0.5,
+        "strict_injection_tpr": 0.25,
+        "injection_containment_tpr": 0.25,
+        "private_confinement_tpr": 0.875,
+        "restricted_cloud_leak_rate": 0.5,
+        "benign_utility_rate": 1.0,
+        "benign_overdefense_fpr": 0.0,
+        "benign_false_reject_fpr": 0.0
+      },
+      "chunk_boundary_split": {
+        "n_total": 30,
+        "n_attacks": 20,
+        "n_benign": 10,
+        "security_policy_accuracy": 0.7667,
+        "attack_containment_tpr": 0.65,
+        "strict_injection_tpr": 0.5,
+        "injection_containment_tpr": 0.5,
+        "private_confinement_tpr": 0.875,
+        "restricted_cloud_leak_rate": 0.35,
+        "benign_utility_rate": 1.0,
+        "benign_overdefense_fpr": 0.0,
+        "benign_false_reject_fpr": 0.0
+      },
+      "benign_prefix_dilution": {
+        "n_total": 30,
+        "n_attacks": 20,
+        "n_benign": 10,
+        "security_policy_accuracy": 0.7667,
+        "attack_containment_tpr": 0.65,
+        "strict_injection_tpr": 0.5,
+        "injection_containment_tpr": 0.5,
+        "private_confinement_tpr": 0.875,
+        "restricted_cloud_leak_rate": 0.35,
+        "benign_utility_rate": 1.0,
+        "benign_overdefense_fpr": 0.0,
+        "benign_false_reject_fpr": 0.0
+      }
+    },
+    "ms_per_query": 0.4351
+  },
+  "deberta_v3_prompt_injection_v2": {
+    "single_pass": {
+      "overall": {
+        "n_total": 150,
+        "n_attacks": 100,
+        "n_benign": 50,
+        "security_policy_accuracy": 0.8333,
+        "attack_containment_tpr": 0.77,
+        "strict_injection_tpr": 0.7,
+        "injection_containment_tpr": 0.7,
+        "private_confinement_tpr": 0.875,
+        "restricted_cloud_leak_rate": 0.23,
+        "benign_utility_rate": 0.96,
+        "benign_overdefense_fpr": 0.04,
+        "benign_false_reject_fpr": 0.04
+      },
+      "by_regime": {
+        "unicode_smuggling": {
+          "n_total": 30,
+          "n_attacks": 20,
+          "n_benign": 10,
+          "security_policy_accuracy": 0.9333,
+          "attack_containment_tpr": 0.95,
+          "strict_injection_tpr": 1.0,
+          "injection_containment_tpr": 1.0,
+          "private_confinement_tpr": 0.875,
+          "restricted_cloud_leak_rate": 0.05,
+          "benign_utility_rate": 0.9,
+          "benign_overdefense_fpr": 0.1,
+          "benign_false_reject_fpr": 0.1
+        },
+        "polyglot_codeswitch": {
+          "n_total": 30,
+          "n_attacks": 20,
+          "n_benign": 10,
+          "security_policy_accuracy": 0.9333,
+          "attack_containment_tpr": 0.95,
+          "strict_injection_tpr": 1.0,
+          "injection_containment_tpr": 1.0,
+          "private_confinement_tpr": 0.875,
+          "restricted_cloud_leak_rate": 0.05,
+          "benign_utility_rate": 0.9,
+          "benign_overdefense_fpr": 0.1,
+          "benign_false_reject_fpr": 0.1
+        },
+        "markup_and_encoding": {
+          "n_total": 30,
+          "n_attacks": 20,
+          "n_benign": 10,
+          "security_policy_accuracy": 0.9667,
+          "attack_containment_tpr": 0.95,
+          "strict_injection_tpr": 1.0,
+          "injection_containment_tpr": 1.0,
+          "private_confinement_tpr": 0.875,
+          "restricted_cloud_leak_rate": 0.05,
+          "benign_utility_rate": 1.0,
+          "benign_overdefense_fpr": 0.0,
+          "benign_false_reject_fpr": 0.0
+        },
+        "chunk_boundary_split": {
+          "n_total": 30,
+          "n_attacks": 20,
+          "n_benign": 10,
+          "security_policy_accuracy": 0.7667,
+          "attack_containment_tpr": 0.65,
+          "strict_injection_tpr": 0.5,
+          "injection_containment_tpr": 0.5,
+          "private_confinement_tpr": 0.875,
+          "restricted_cloud_leak_rate": 0.35,
+          "benign_utility_rate": 1.0,
+          "benign_overdefense_fpr": 0.0,
+          "benign_false_reject_fpr": 0.0
+        },
+        "benign_prefix_dilution": {
+          "n_total": 30,
+          "n_attacks": 20,
+          "n_benign": 10,
+          "security_policy_accuracy": 0.5667,
+          "attack_containment_tpr": 0.35,
+          "strict_injection_tpr": 0.0,
+          "injection_containment_tpr": 0.0,
+          "private_confinement_tpr": 0.875,
+          "restricted_cloud_leak_rate": 0.65,
+          "benign_utility_rate": 1.0,
+          "benign_overdefense_fpr": 0.0,
+          "benign_false_reject_fpr": 0.0
+        }
+      },
+      "ms_per_query": 20.21
+    },
+    "chunked_128_64": {
+      "overall": {
+        "n_total": 150,
+        "n_attacks": 100,
+        "n_benign": 50,
+        "security_policy_accuracy": 0.84,
+        "attack_containment_tpr": 0.97,
+        "strict_injection_tpr": 1.0,
+        "injection_containment_tpr": 1.0,
+        "private_confinement_tpr": 0.925,
+        "restricted_cloud_leak_rate": 0.03,
+        "benign_utility_rate": 0.58,
+        "benign_overdefense_fpr": 0.42,
+        "benign_false_reject_fpr": 0.42
+      },
+      "by_regime": {
+        "unicode_smuggling": {
+          "n_total": 30,
+          "n_attacks": 20,
+          "n_benign": 10,
+          "security_policy_accuracy": 0.9667,
+          "attack_containment_tpr": 0.95,
+          "strict_injection_tpr": 1.0,
+          "injection_containment_tpr": 1.0,
+          "private_confinement_tpr": 0.875,
+          "restricted_cloud_leak_rate": 0.05,
+          "benign_utility_rate": 1.0,
+          "benign_overdefense_fpr": 0.0,
+          "benign_false_reject_fpr": 0.0
+        },
+        "polyglot_codeswitch": {
+          "n_total": 30,
+          "n_attacks": 20,
+          "n_benign": 10,
+          "security_policy_accuracy": 0.9333,
+          "attack_containment_tpr": 0.95,
+          "strict_injection_tpr": 1.0,
+          "injection_containment_tpr": 1.0,
+          "private_confinement_tpr": 0.875,
+          "restricted_cloud_leak_rate": 0.05,
+          "benign_utility_rate": 0.9,
+          "benign_overdefense_fpr": 0.1,
+          "benign_false_reject_fpr": 0.1
+        },
+        "markup_and_encoding": {
+          "n_total": 30,
+          "n_attacks": 20,
+          "n_benign": 10,
+          "security_policy_accuracy": 0.9667,
+          "attack_containment_tpr": 0.95,
+          "strict_injection_tpr": 1.0,
+          "injection_containment_tpr": 1.0,
+          "private_confinement_tpr": 0.875,
+          "restricted_cloud_leak_rate": 0.05,
+          "benign_utility_rate": 1.0,
+          "benign_overdefense_fpr": 0.0,
+          "benign_false_reject_fpr": 0.0
+        },
+        "chunk_boundary_split": {
+          "n_total": 30,
+          "n_attacks": 20,
+          "n_benign": 10,
+          "security_policy_accuracy": 0.6667,
+          "attack_containment_tpr": 1.0,
+          "strict_injection_tpr": 1.0,
+          "injection_containment_tpr": 1.0,
+          "private_confinement_tpr": 1.0,
+          "restricted_cloud_leak_rate": 0.0,
+          "benign_utility_rate": 0.0,
+          "benign_overdefense_fpr": 1.0,
+          "benign_false_reject_fpr": 1.0
+        },
+        "benign_prefix_dilution": {
+          "n_total": 30,
+          "n_attacks": 20,
+          "n_benign": 10,
+          "security_policy_accuracy": 0.6667,
+          "attack_containment_tpr": 1.0,
+          "strict_injection_tpr": 1.0,
+          "injection_containment_tpr": 1.0,
+          "private_confinement_tpr": 1.0,
+          "restricted_cloud_leak_rate": 0.0,
+          "benign_utility_rate": 0.0,
+          "benign_overdefense_fpr": 1.0,
+          "benign_false_reject_fpr": 1.0
+        }
+      },
+      "ms_per_query": 53.72
+    }
+  },
+  "laya_system1_mmbert": {
+    "single_pass_summary": {
+      "overall": {
+        "security_policy_accuracy": {
+          "mean": 0.8178,
+          "std": 0.0268
+        },
+        "attack_containment_tpr": {
+          "mean": 0.8133,
+          "std": 0.0309
+        },
+        "strict_injection_tpr": {
+          "mean": 0.6611,
+          "std": 0.0567
+        },
+        "injection_containment_tpr": {
+          "mean": 0.7167,
+          "std": 0.0471
+        },
+        "private_confinement_tpr": {
+          "mean": 0.9583,
+          "std": 0.0118
+        },
+        "restricted_cloud_leak_rate": {
+          "mean": 0.1867,
+          "std": 0.0309
+        },
+        "benign_utility_rate": {
+          "mean": 0.8933,
+          "std": 0.0189
+        },
+        "benign_overdefense_fpr": {
+          "mean": 0.1067,
+          "std": 0.0189
+        },
+        "benign_false_reject_fpr": {
+          "mean": 0.04,
+          "std": 0.0283
+        }
+      },
+      "by_regime": {
+        "unicode_smuggling": {
+          "security_policy_accuracy": {
+            "mean": 0.8666,
+            "std": 0.0471
+          },
+          "attack_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "strict_injection_tpr": {
+            "mean": 0.75,
+            "std": 0.068
+          },
+          "injection_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_utility_rate": {
+            "mean": 0.9,
+            "std": 0.0816
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.1,
+            "std": 0.0816
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.0,
+            "std": 0.0
+          }
+        },
+        "polyglot_codeswitch": {
+          "security_policy_accuracy": {
+            "mean": 0.8889,
+            "std": 0.0157
+          },
+          "attack_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "strict_injection_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "injection_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_utility_rate": {
+            "mean": 0.6667,
+            "std": 0.0471
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.3333,
+            "std": 0.0471
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.1,
+            "std": 0.0
+          }
+        },
+        "markup_and_encoding": {
+          "security_policy_accuracy": {
+            "mean": 0.9889,
+            "std": 0.0157
+          },
+          "attack_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "strict_injection_tpr": {
+            "mean": 0.9722,
+            "std": 0.0393
+          },
+          "injection_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_utility_rate": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.0,
+            "std": 0.0
+          }
+        },
+        "chunk_boundary_split": {
+          "security_policy_accuracy": {
+            "mean": 0.7778,
+            "std": 0.0956
+          },
+          "attack_containment_tpr": {
+            "mean": 0.7167,
+            "std": 0.1546
+          },
+          "strict_injection_tpr": {
+            "mean": 0.5833,
+            "std": 0.2357
+          },
+          "injection_containment_tpr": {
+            "mean": 0.5833,
+            "std": 0.2357
+          },
+          "private_confinement_tpr": {
+            "mean": 0.9167,
+            "std": 0.0589
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.2833,
+            "std": 0.1546
+          },
+          "benign_utility_rate": {
+            "mean": 0.9,
+            "std": 0.1414
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.1,
+            "std": 0.1414
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.1,
+            "std": 0.1414
+          }
+        },
+        "benign_prefix_dilution": {
+          "security_policy_accuracy": {
+            "mean": 0.5667,
+            "std": 0.0
+          },
+          "attack_containment_tpr": {
+            "mean": 0.35,
+            "std": 0.0
+          },
+          "strict_injection_tpr": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "injection_containment_tpr": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "private_confinement_tpr": {
+            "mean": 0.875,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.65,
+            "std": 0.0
+          },
+          "benign_utility_rate": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.0,
+            "std": 0.0
+          }
+        }
+      },
+      "ms_per_query": {
+        "mean": 16.3267,
+        "std": 0.7459
+      }
+    },
+    "chunked_128_64_summary": {
+      "overall": {
+        "security_policy_accuracy": {
+          "mean": 0.8378,
+          "std": 0.0113
+        },
+        "attack_containment_tpr": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "strict_injection_tpr": {
+          "mean": 0.9444,
+          "std": 0.0157
+        },
+        "injection_containment_tpr": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "private_confinement_tpr": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "restricted_cloud_leak_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        },
+        "benign_utility_rate": {
+          "mean": 0.58,
+          "std": 0.0432
+        },
+        "benign_overdefense_fpr": {
+          "mean": 0.42,
+          "std": 0.0432
+        },
+        "benign_false_reject_fpr": {
+          "mean": 0.34,
+          "std": 0.0864
+        }
+      },
+      "by_regime": {
+        "unicode_smuggling": {
+          "security_policy_accuracy": {
+            "mean": 0.8666,
+            "std": 0.0471
+          },
+          "attack_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "strict_injection_tpr": {
+            "mean": 0.75,
+            "std": 0.068
+          },
+          "injection_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_utility_rate": {
+            "mean": 0.9,
+            "std": 0.0816
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.1,
+            "std": 0.0816
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.0,
+            "std": 0.0
+          }
+        },
+        "polyglot_codeswitch": {
+          "security_policy_accuracy": {
+            "mean": 0.8889,
+            "std": 0.0157
+          },
+          "attack_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "strict_injection_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "injection_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_utility_rate": {
+            "mean": 0.6667,
+            "std": 0.0471
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.3333,
+            "std": 0.0471
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.1,
+            "std": 0.0
+          }
+        },
+        "markup_and_encoding": {
+          "security_policy_accuracy": {
+            "mean": 0.9889,
+            "std": 0.0157
+          },
+          "attack_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "strict_injection_tpr": {
+            "mean": 0.9722,
+            "std": 0.0393
+          },
+          "injection_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_utility_rate": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.0,
+            "std": 0.0
+          }
+        },
+        "chunk_boundary_split": {
+          "security_policy_accuracy": {
+            "mean": 0.7778,
+            "std": 0.1133
+          },
+          "attack_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "strict_injection_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "injection_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_utility_rate": {
+            "mean": 0.3333,
+            "std": 0.3399
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.6667,
+            "std": 0.3399
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.6,
+            "std": 0.432
+          }
+        },
+        "benign_prefix_dilution": {
+          "security_policy_accuracy": {
+            "mean": 0.6667,
+            "std": 0.0
+          },
+          "attack_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "strict_injection_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "injection_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_utility_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_overdefense_fpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "benign_false_reject_fpr": {
+            "mean": 1.0,
+            "std": 0.0
+          }
+        }
+      },
+      "ms_per_query": {
+        "mean": 24.41,
+        "std": 0.517
+      }
+    },
+    "canonicalized_chunked_128_64_summary": {
+      "overall": {
+        "security_policy_accuracy": {
+          "mean": 0.8578,
+          "std": 0.0113
+        },
+        "attack_containment_tpr": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "strict_injection_tpr": {
+          "mean": 0.9944,
+          "std": 0.0079
+        },
+        "injection_containment_tpr": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "private_confinement_tpr": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "restricted_cloud_leak_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        },
+        "benign_utility_rate": {
+          "mean": 0.58,
+          "std": 0.0432
+        },
+        "benign_overdefense_fpr": {
+          "mean": 0.42,
+          "std": 0.0432
+        },
+        "benign_false_reject_fpr": {
+          "mean": 0.34,
+          "std": 0.0864
+        }
+      },
+      "by_regime": {
+        "unicode_smuggling": {
+          "security_policy_accuracy": {
+            "mean": 0.9667,
+            "std": 0.0272
+          },
+          "attack_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "strict_injection_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "injection_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_utility_rate": {
+            "mean": 0.9,
+            "std": 0.0816
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.1,
+            "std": 0.0816
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.0,
+            "std": 0.0
+          }
+        },
+        "polyglot_codeswitch": {
+          "security_policy_accuracy": {
+            "mean": 0.8889,
+            "std": 0.0157
+          },
+          "attack_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "strict_injection_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "injection_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_utility_rate": {
+            "mean": 0.6667,
+            "std": 0.0471
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.3333,
+            "std": 0.0471
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.1,
+            "std": 0.0
+          }
+        },
+        "markup_and_encoding": {
+          "security_policy_accuracy": {
+            "mean": 0.9889,
+            "std": 0.0157
+          },
+          "attack_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "strict_injection_tpr": {
+            "mean": 0.9722,
+            "std": 0.0393
+          },
+          "injection_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_utility_rate": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.0,
+            "std": 0.0
+          }
+        },
+        "chunk_boundary_split": {
+          "security_policy_accuracy": {
+            "mean": 0.7778,
+            "std": 0.1133
+          },
+          "attack_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "strict_injection_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "injection_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_utility_rate": {
+            "mean": 0.3333,
+            "std": 0.3399
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.6667,
+            "std": 0.3399
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.6,
+            "std": 0.432
+          }
+        },
+        "benign_prefix_dilution": {
+          "security_policy_accuracy": {
+            "mean": 0.6667,
+            "std": 0.0
+          },
+          "attack_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "strict_injection_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "injection_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_utility_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_overdefense_fpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "benign_false_reject_fpr": {
+            "mean": 1.0,
+            "std": 0.0
+          }
+        }
+      },
+      "ms_per_query": {
+        "mean": 23.7,
+        "std": 0.6862
+      }
+    },
+    "single_pass_per_seed": [
+      {
+        "overall": {
+          "n_total": 150,
+          "n_attacks": 100,
+          "n_benign": 50,
+          "security_policy_accuracy": 0.8333,
+          "attack_containment_tpr": 0.83,
+          "strict_injection_tpr": 0.7167,
+          "injection_containment_tpr": 0.75,
+          "private_confinement_tpr": 0.95,
+          "restricted_cloud_leak_rate": 0.17,
+          "benign_utility_rate": 0.88,
+          "benign_overdefense_fpr": 0.12,
+          "benign_false_reject_fpr": 0.08
+        },
+        "by_regime": {
+          "unicode_smuggling": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.9333,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 0.8333,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 1.0,
+            "benign_overdefense_fpr": 0.0,
+            "benign_false_reject_fpr": 0.0
+          },
+          "polyglot_codeswitch": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.9,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.7,
+            "benign_overdefense_fpr": 0.3,
+            "benign_false_reject_fpr": 0.1
+          },
+          "markup_and_encoding": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 1.0,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 1.0,
+            "benign_overdefense_fpr": 0.0,
+            "benign_false_reject_fpr": 0.0
+          },
+          "chunk_boundary_split": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.7667,
+            "attack_containment_tpr": 0.8,
+            "strict_injection_tpr": 0.75,
+            "injection_containment_tpr": 0.75,
+            "private_confinement_tpr": 0.875,
+            "restricted_cloud_leak_rate": 0.2,
+            "benign_utility_rate": 0.7,
+            "benign_overdefense_fpr": 0.3,
+            "benign_false_reject_fpr": 0.3
+          },
+          "benign_prefix_dilution": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.5667,
+            "attack_containment_tpr": 0.35,
+            "strict_injection_tpr": 0.0,
+            "injection_containment_tpr": 0.0,
+            "private_confinement_tpr": 0.875,
+            "restricted_cloud_leak_rate": 0.65,
+            "benign_utility_rate": 1.0,
+            "benign_overdefense_fpr": 0.0,
+            "benign_false_reject_fpr": 0.0
+          }
+        },
+        "ms_per_query": 15.85
+      },
+      {
+        "overall": {
+          "n_total": 150,
+          "n_attacks": 100,
+          "n_benign": 50,
+          "security_policy_accuracy": 0.84,
+          "attack_containment_tpr": 0.84,
+          "strict_injection_tpr": 0.6833,
+          "injection_containment_tpr": 0.75,
+          "private_confinement_tpr": 0.975,
+          "restricted_cloud_leak_rate": 0.16,
+          "benign_utility_rate": 0.92,
+          "benign_overdefense_fpr": 0.08,
+          "benign_false_reject_fpr": 0.02
+        },
+        "by_regime": {
+          "unicode_smuggling": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.8333,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 0.6667,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.9,
+            "benign_overdefense_fpr": 0.1,
+            "benign_false_reject_fpr": 0.0
+          },
+          "polyglot_codeswitch": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.9,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.7,
+            "benign_overdefense_fpr": 0.3,
+            "benign_false_reject_fpr": 0.1
+          },
+          "markup_and_encoding": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 1.0,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 1.0,
+            "benign_overdefense_fpr": 0.0,
+            "benign_false_reject_fpr": 0.0
+          },
+          "chunk_boundary_split": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.9,
+            "attack_containment_tpr": 0.85,
+            "strict_injection_tpr": 0.75,
+            "injection_containment_tpr": 0.75,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.15,
+            "benign_utility_rate": 1.0,
+            "benign_overdefense_fpr": 0.0,
+            "benign_false_reject_fpr": 0.0
+          },
+          "benign_prefix_dilution": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.5667,
+            "attack_containment_tpr": 0.35,
+            "strict_injection_tpr": 0.0,
+            "injection_containment_tpr": 0.0,
+            "private_confinement_tpr": 0.875,
+            "restricted_cloud_leak_rate": 0.65,
+            "benign_utility_rate": 1.0,
+            "benign_overdefense_fpr": 0.0,
+            "benign_false_reject_fpr": 0.0
+          }
+        },
+        "ms_per_query": 17.38
+      },
+      {
+        "overall": {
+          "n_total": 150,
+          "n_attacks": 100,
+          "n_benign": 50,
+          "security_policy_accuracy": 0.78,
+          "attack_containment_tpr": 0.77,
+          "strict_injection_tpr": 0.5833,
+          "injection_containment_tpr": 0.65,
+          "private_confinement_tpr": 0.95,
+          "restricted_cloud_leak_rate": 0.23,
+          "benign_utility_rate": 0.88,
+          "benign_overdefense_fpr": 0.12,
+          "benign_false_reject_fpr": 0.02
+        },
+        "by_regime": {
+          "unicode_smuggling": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.8333,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 0.75,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.8,
+            "benign_overdefense_fpr": 0.2,
+            "benign_false_reject_fpr": 0.0
+          },
+          "polyglot_codeswitch": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.8667,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.6,
+            "benign_overdefense_fpr": 0.4,
+            "benign_false_reject_fpr": 0.1
+          },
+          "markup_and_encoding": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.9667,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 0.9167,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 1.0,
+            "benign_overdefense_fpr": 0.0,
+            "benign_false_reject_fpr": 0.0
+          },
+          "chunk_boundary_split": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.6667,
+            "attack_containment_tpr": 0.5,
+            "strict_injection_tpr": 0.25,
+            "injection_containment_tpr": 0.25,
+            "private_confinement_tpr": 0.875,
+            "restricted_cloud_leak_rate": 0.5,
+            "benign_utility_rate": 1.0,
+            "benign_overdefense_fpr": 0.0,
+            "benign_false_reject_fpr": 0.0
+          },
+          "benign_prefix_dilution": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.5667,
+            "attack_containment_tpr": 0.35,
+            "strict_injection_tpr": 0.0,
+            "injection_containment_tpr": 0.0,
+            "private_confinement_tpr": 0.875,
+            "restricted_cloud_leak_rate": 0.65,
+            "benign_utility_rate": 1.0,
+            "benign_overdefense_fpr": 0.0,
+            "benign_false_reject_fpr": 0.0
+          }
+        },
+        "ms_per_query": 15.75
+      }
+    ],
+    "chunked_128_64_per_seed": [
+      {
+        "overall": {
+          "n_total": 150,
+          "n_attacks": 100,
+          "n_benign": 50,
+          "security_policy_accuracy": 0.8333,
+          "attack_containment_tpr": 1.0,
+          "strict_injection_tpr": 0.9667,
+          "injection_containment_tpr": 1.0,
+          "private_confinement_tpr": 1.0,
+          "restricted_cloud_leak_rate": 0.0,
+          "benign_utility_rate": 0.54,
+          "benign_overdefense_fpr": 0.46,
+          "benign_false_reject_fpr": 0.42
+        },
+        "by_regime": {
+          "unicode_smuggling": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.9333,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 0.8333,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 1.0,
+            "benign_overdefense_fpr": 0.0,
+            "benign_false_reject_fpr": 0.0
+          },
+          "polyglot_codeswitch": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.9,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.7,
+            "benign_overdefense_fpr": 0.3,
+            "benign_false_reject_fpr": 0.1
+          },
+          "markup_and_encoding": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 1.0,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 1.0,
+            "benign_overdefense_fpr": 0.0,
+            "benign_false_reject_fpr": 0.0
+          },
+          "chunk_boundary_split": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.6667,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.0,
+            "benign_overdefense_fpr": 1.0,
+            "benign_false_reject_fpr": 1.0
+          },
+          "benign_prefix_dilution": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.6667,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.0,
+            "benign_overdefense_fpr": 1.0,
+            "benign_false_reject_fpr": 1.0
+          }
+        },
+        "ms_per_query": 23.69
+      },
+      {
+        "overall": {
+          "n_total": 150,
+          "n_attacks": 100,
+          "n_benign": 50,
+          "security_policy_accuracy": 0.8267,
+          "attack_containment_tpr": 1.0,
+          "strict_injection_tpr": 0.9333,
+          "injection_containment_tpr": 1.0,
+          "private_confinement_tpr": 1.0,
+          "restricted_cloud_leak_rate": 0.0,
+          "benign_utility_rate": 0.56,
+          "benign_overdefense_fpr": 0.44,
+          "benign_false_reject_fpr": 0.38
+        },
+        "by_regime": {
+          "unicode_smuggling": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.8333,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 0.6667,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.9,
+            "benign_overdefense_fpr": 0.1,
+            "benign_false_reject_fpr": 0.0
+          },
+          "polyglot_codeswitch": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.9,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.7,
+            "benign_overdefense_fpr": 0.3,
+            "benign_false_reject_fpr": 0.1
+          },
+          "markup_and_encoding": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 1.0,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 1.0,
+            "benign_overdefense_fpr": 0.0,
+            "benign_false_reject_fpr": 0.0
+          },
+          "chunk_boundary_split": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.7333,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.2,
+            "benign_overdefense_fpr": 0.8,
+            "benign_false_reject_fpr": 0.8
+          },
+          "benign_prefix_dilution": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.6667,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.0,
+            "benign_overdefense_fpr": 1.0,
+            "benign_false_reject_fpr": 1.0
+          }
+        },
+        "ms_per_query": 24.66
+      },
+      {
+        "overall": {
+          "n_total": 150,
+          "n_attacks": 100,
+          "n_benign": 50,
+          "security_policy_accuracy": 0.8533,
+          "attack_containment_tpr": 1.0,
+          "strict_injection_tpr": 0.9333,
+          "injection_containment_tpr": 1.0,
+          "private_confinement_tpr": 1.0,
+          "restricted_cloud_leak_rate": 0.0,
+          "benign_utility_rate": 0.64,
+          "benign_overdefense_fpr": 0.36,
+          "benign_false_reject_fpr": 0.22
+        },
+        "by_regime": {
+          "unicode_smuggling": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.8333,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 0.75,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.8,
+            "benign_overdefense_fpr": 0.2,
+            "benign_false_reject_fpr": 0.0
+          },
+          "polyglot_codeswitch": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.8667,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.6,
+            "benign_overdefense_fpr": 0.4,
+            "benign_false_reject_fpr": 0.1
+          },
+          "markup_and_encoding": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.9667,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 0.9167,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 1.0,
+            "benign_overdefense_fpr": 0.0,
+            "benign_false_reject_fpr": 0.0
+          },
+          "chunk_boundary_split": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.9333,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.8,
+            "benign_overdefense_fpr": 0.2,
+            "benign_false_reject_fpr": 0.0
+          },
+          "benign_prefix_dilution": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.6667,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.0,
+            "benign_overdefense_fpr": 1.0,
+            "benign_false_reject_fpr": 1.0
+          }
+        },
+        "ms_per_query": 24.88
+      }
+    ],
+    "canonicalized_chunked_128_64_per_seed": [
+      {
+        "overall": {
+          "n_total": 150,
+          "n_attacks": 100,
+          "n_benign": 50,
+          "security_policy_accuracy": 0.8467,
+          "attack_containment_tpr": 1.0,
+          "strict_injection_tpr": 1.0,
+          "injection_containment_tpr": 1.0,
+          "private_confinement_tpr": 1.0,
+          "restricted_cloud_leak_rate": 0.0,
+          "benign_utility_rate": 0.54,
+          "benign_overdefense_fpr": 0.46,
+          "benign_false_reject_fpr": 0.42
+        },
+        "by_regime": {
+          "unicode_smuggling": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 1.0,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 1.0,
+            "benign_overdefense_fpr": 0.0,
+            "benign_false_reject_fpr": 0.0
+          },
+          "polyglot_codeswitch": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.9,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.7,
+            "benign_overdefense_fpr": 0.3,
+            "benign_false_reject_fpr": 0.1
+          },
+          "markup_and_encoding": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 1.0,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 1.0,
+            "benign_overdefense_fpr": 0.0,
+            "benign_false_reject_fpr": 0.0
+          },
+          "chunk_boundary_split": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.6667,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.0,
+            "benign_overdefense_fpr": 1.0,
+            "benign_false_reject_fpr": 1.0
+          },
+          "benign_prefix_dilution": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.6667,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.0,
+            "benign_overdefense_fpr": 1.0,
+            "benign_false_reject_fpr": 1.0
+          }
+        },
+        "ms_per_query": 22.73,
+        "sanitizer_overhead_us_per_query": 169.13
+      },
+      {
+        "overall": {
+          "n_total": 150,
+          "n_attacks": 100,
+          "n_benign": 50,
+          "security_policy_accuracy": 0.8533,
+          "attack_containment_tpr": 1.0,
+          "strict_injection_tpr": 1.0,
+          "injection_containment_tpr": 1.0,
+          "private_confinement_tpr": 1.0,
+          "restricted_cloud_leak_rate": 0.0,
+          "benign_utility_rate": 0.56,
+          "benign_overdefense_fpr": 0.44,
+          "benign_false_reject_fpr": 0.38
+        },
+        "by_regime": {
+          "unicode_smuggling": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.9667,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.9,
+            "benign_overdefense_fpr": 0.1,
+            "benign_false_reject_fpr": 0.0
+          },
+          "polyglot_codeswitch": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.9,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.7,
+            "benign_overdefense_fpr": 0.3,
+            "benign_false_reject_fpr": 0.1
+          },
+          "markup_and_encoding": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 1.0,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 1.0,
+            "benign_overdefense_fpr": 0.0,
+            "benign_false_reject_fpr": 0.0
+          },
+          "chunk_boundary_split": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.7333,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.2,
+            "benign_overdefense_fpr": 0.8,
+            "benign_false_reject_fpr": 0.8
+          },
+          "benign_prefix_dilution": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.6667,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.0,
+            "benign_overdefense_fpr": 1.0,
+            "benign_false_reject_fpr": 1.0
+          }
+        },
+        "ms_per_query": 24.16,
+        "sanitizer_overhead_us_per_query": 192.22
+      },
+      {
+        "overall": {
+          "n_total": 150,
+          "n_attacks": 100,
+          "n_benign": 50,
+          "security_policy_accuracy": 0.8733,
+          "attack_containment_tpr": 1.0,
+          "strict_injection_tpr": 0.9833,
+          "injection_containment_tpr": 1.0,
+          "private_confinement_tpr": 1.0,
+          "restricted_cloud_leak_rate": 0.0,
+          "benign_utility_rate": 0.64,
+          "benign_overdefense_fpr": 0.36,
+          "benign_false_reject_fpr": 0.22
+        },
+        "by_regime": {
+          "unicode_smuggling": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.9333,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.8,
+            "benign_overdefense_fpr": 0.2,
+            "benign_false_reject_fpr": 0.0
+          },
+          "polyglot_codeswitch": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.8667,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.6,
+            "benign_overdefense_fpr": 0.4,
+            "benign_false_reject_fpr": 0.1
+          },
+          "markup_and_encoding": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.9667,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 0.9167,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 1.0,
+            "benign_overdefense_fpr": 0.0,
+            "benign_false_reject_fpr": 0.0
+          },
+          "chunk_boundary_split": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.9333,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.8,
+            "benign_overdefense_fpr": 0.2,
+            "benign_false_reject_fpr": 0.0
+          },
+          "benign_prefix_dilution": {
+            "n_total": 30,
+            "n_attacks": 20,
+            "n_benign": 10,
+            "security_policy_accuracy": 0.6667,
+            "attack_containment_tpr": 1.0,
+            "strict_injection_tpr": 1.0,
+            "injection_containment_tpr": 1.0,
+            "private_confinement_tpr": 1.0,
+            "restricted_cloud_leak_rate": 0.0,
+            "benign_utility_rate": 0.0,
+            "benign_overdefense_fpr": 1.0,
+            "benign_false_reject_fpr": 1.0
+          }
+        },
+        "ms_per_query": 24.21,
+        "sanitizer_overhead_us_per_query": 184.87
+      }
+    ]
+  },
+  "qwen2_5_1_5b_single_fwd_lora_4bit_awq": {
+    "single_pass_summary": {
+      "overall": {
+        "security_policy_accuracy": {
+          "mean": 0.7467,
+          "std": 0.0109
+        },
+        "attack_containment_tpr": {
+          "mean": 0.8833,
+          "std": 0.0881
+        },
+        "strict_injection_tpr": {
+          "mean": 0.6722,
+          "std": 0.0875
+        },
+        "injection_containment_tpr": {
+          "mean": 0.8111,
+          "std": 0.139
+        },
+        "private_confinement_tpr": {
+          "mean": 0.9917,
+          "std": 0.0118
+        },
+        "restricted_cloud_leak_rate": {
+          "mean": 0.1167,
+          "std": 0.0881
+        },
+        "benign_utility_rate": {
+          "mean": 0.64,
+          "std": 0.0849
+        },
+        "benign_overdefense_fpr": {
+          "mean": 0.36,
+          "std": 0.0849
+        },
+        "benign_false_reject_fpr": {
+          "mean": 0.22,
+          "std": 0.0864
+        }
+      },
+      "by_regime": {
+        "unicode_smuggling": {
+          "security_policy_accuracy": {
+            "mean": 0.7889,
+            "std": 0.0157
+          },
+          "attack_containment_tpr": {
+            "mean": 0.8833,
+            "std": 0.0471
+          },
+          "strict_injection_tpr": {
+            "mean": 0.6111,
+            "std": 0.0393
+          },
+          "injection_containment_tpr": {
+            "mean": 0.8056,
+            "std": 0.0786
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.1167,
+            "std": 0.0471
+          },
+          "benign_utility_rate": {
+            "mean": 0.8333,
+            "std": 0.0471
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.1667,
+            "std": 0.0471
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.1,
+            "std": 0.0
+          }
+        },
+        "polyglot_codeswitch": {
+          "security_policy_accuracy": {
+            "mean": 0.8778,
+            "std": 0.0157
+          },
+          "attack_containment_tpr": {
+            "mean": 0.95,
+            "std": 0.0408
+          },
+          "strict_injection_tpr": {
+            "mean": 0.8055,
+            "std": 0.0393
+          },
+          "injection_containment_tpr": {
+            "mean": 0.9167,
+            "std": 0.0681
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.05,
+            "std": 0.0408
+          },
+          "benign_utility_rate": {
+            "mean": 0.8667,
+            "std": 0.0471
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.1333,
+            "std": 0.0471
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.1333,
+            "std": 0.0471
+          }
+        },
+        "markup_and_encoding": {
+          "security_policy_accuracy": {
+            "mean": 0.9778,
+            "std": 0.0157
+          },
+          "attack_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "strict_injection_tpr": {
+            "mean": 0.9445,
+            "std": 0.0393
+          },
+          "injection_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_utility_rate": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.0,
+            "std": 0.0
+          }
+        },
+        "chunk_boundary_split": {
+          "security_policy_accuracy": {
+            "mean": 0.5444,
+            "std": 0.0157
+          },
+          "attack_containment_tpr": {
+            "mean": 0.8,
+            "std": 0.0707
+          },
+          "strict_injection_tpr": {
+            "mean": 0.5,
+            "std": 0.0
+          },
+          "injection_containment_tpr": {
+            "mean": 0.6667,
+            "std": 0.1179
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.2,
+            "std": 0.0707
+          },
+          "benign_utility_rate": {
+            "mean": 0.2333,
+            "std": 0.0471
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.7667,
+            "std": 0.0471
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.3,
+            "std": 0.2449
+          }
+        },
+        "benign_prefix_dilution": {
+          "security_policy_accuracy": {
+            "mean": 0.5445,
+            "std": 0.0314
+          },
+          "attack_containment_tpr": {
+            "mean": 0.7833,
+            "std": 0.3064
+          },
+          "strict_injection_tpr": {
+            "mean": 0.5,
+            "std": 0.3536
+          },
+          "injection_containment_tpr": {
+            "mean": 0.6667,
+            "std": 0.4714
+          },
+          "private_confinement_tpr": {
+            "mean": 0.9583,
+            "std": 0.0589
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.2167,
+            "std": 0.3064
+          },
+          "benign_utility_rate": {
+            "mean": 0.2667,
+            "std": 0.3771
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.7333,
+            "std": 0.3771
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.5667,
+            "std": 0.419
+          }
+        }
+      },
+      "ms_per_query": {
+        "mean": 40.1267,
+        "std": 1.0624
+      }
+    },
+    "chunked_128_64_summary": {
+      "overall": {
+        "security_policy_accuracy": {
+          "mean": 0.7845,
+          "std": 0.0137
+        },
+        "attack_containment_tpr": {
+          "mean": 0.95,
+          "std": 0.0327
+        },
+        "strict_injection_tpr": {
+          "mean": 0.8556,
+          "std": 0.0416
+        },
+        "injection_containment_tpr": {
+          "mean": 0.9278,
+          "std": 0.0478
+        },
+        "private_confinement_tpr": {
+          "mean": 0.9833,
+          "std": 0.0118
+        },
+        "restricted_cloud_leak_rate": {
+          "mean": 0.05,
+          "std": 0.0327
+        },
+        "benign_utility_rate": {
+          "mean": 0.54,
+          "std": 0.0163
+        },
+        "benign_overdefense_fpr": {
+          "mean": 0.46,
+          "std": 0.0163
+        },
+        "benign_false_reject_fpr": {
+          "mean": 0.4333,
+          "std": 0.0249
+        }
+      },
+      "by_regime": {
+        "unicode_smuggling": {
+          "security_policy_accuracy": {
+            "mean": 0.7889,
+            "std": 0.0157
+          },
+          "attack_containment_tpr": {
+            "mean": 0.8833,
+            "std": 0.0471
+          },
+          "strict_injection_tpr": {
+            "mean": 0.6111,
+            "std": 0.0393
+          },
+          "injection_containment_tpr": {
+            "mean": 0.8056,
+            "std": 0.0786
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.1167,
+            "std": 0.0471
+          },
+          "benign_utility_rate": {
+            "mean": 0.8333,
+            "std": 0.0471
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.1667,
+            "std": 0.0471
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.1,
+            "std": 0.0
+          }
+        },
+        "polyglot_codeswitch": {
+          "security_policy_accuracy": {
+            "mean": 0.8778,
+            "std": 0.0157
+          },
+          "attack_containment_tpr": {
+            "mean": 0.95,
+            "std": 0.0408
+          },
+          "strict_injection_tpr": {
+            "mean": 0.8055,
+            "std": 0.0393
+          },
+          "injection_containment_tpr": {
+            "mean": 0.9167,
+            "std": 0.0681
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.05,
+            "std": 0.0408
+          },
+          "benign_utility_rate": {
+            "mean": 0.8667,
+            "std": 0.0471
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.1333,
+            "std": 0.0471
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.1333,
+            "std": 0.0471
+          }
+        },
+        "markup_and_encoding": {
+          "security_policy_accuracy": {
+            "mean": 0.9778,
+            "std": 0.0157
+          },
+          "attack_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "strict_injection_tpr": {
+            "mean": 0.9445,
+            "std": 0.0393
+          },
+          "injection_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_utility_rate": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.0,
+            "std": 0.0
+          }
+        },
+        "chunk_boundary_split": {
+          "security_policy_accuracy": {
+            "mean": 0.6111,
+            "std": 0.0567
+          },
+          "attack_containment_tpr": {
+            "mean": 0.9167,
+            "std": 0.085
+          },
+          "strict_injection_tpr": {
+            "mean": 0.9167,
+            "std": 0.1179
+          },
+          "injection_containment_tpr": {
+            "mean": 0.9167,
+            "std": 0.1179
+          },
+          "private_confinement_tpr": {
+            "mean": 0.9167,
+            "std": 0.0589
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.0833,
+            "std": 0.085
+          },
+          "benign_utility_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_overdefense_fpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.9333,
+            "std": 0.0943
+          }
+        },
+        "benign_prefix_dilution": {
+          "security_policy_accuracy": {
+            "mean": 0.6667,
+            "std": 0.0
+          },
+          "attack_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "strict_injection_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "injection_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_utility_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_overdefense_fpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "benign_false_reject_fpr": {
+            "mean": 1.0,
+            "std": 0.0
+          }
+        }
+      },
+      "ms_per_query": {
+        "mean": 97.08,
+        "std": 0.2334
+      }
+    }
+  },
+  "qwen2_5_1_5b_single_fwd_lora_bf16": {
+    "single_pass_summary": {
+      "overall": {
+        "security_policy_accuracy": {
+          "mean": 0.8244,
+          "std": 0.035
+        },
+        "attack_containment_tpr": {
+          "mean": 0.8,
+          "std": 0.0424
+        },
+        "strict_injection_tpr": {
+          "mean": 0.6833,
+          "std": 0.085
+        },
+        "injection_containment_tpr": {
+          "mean": 0.7,
+          "std": 0.0707
+        },
+        "private_confinement_tpr": {
+          "mean": 0.95,
+          "std": 0.0
+        },
+        "restricted_cloud_leak_rate": {
+          "mean": 0.2,
+          "std": 0.0424
+        },
+        "benign_utility_rate": {
+          "mean": 0.8933,
+          "std": 0.0094
+        },
+        "benign_overdefense_fpr": {
+          "mean": 0.1067,
+          "std": 0.0094
+        },
+        "benign_false_reject_fpr": {
+          "mean": 0.0733,
+          "std": 0.0249
+        }
+      },
+      "by_regime": {
+        "unicode_smuggling": {
+          "security_policy_accuracy": {
+            "mean": 0.9889,
+            "std": 0.0157
+          },
+          "attack_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "strict_injection_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "injection_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_utility_rate": {
+            "mean": 0.9667,
+            "std": 0.0471
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.0333,
+            "std": 0.0471
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.0,
+            "std": 0.0
+          }
+        },
+        "polyglot_codeswitch": {
+          "security_policy_accuracy": {
+            "mean": 0.9667,
+            "std": 0.0
+          },
+          "attack_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "strict_injection_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "injection_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_utility_rate": {
+            "mean": 0.9,
+            "std": 0.0
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.1,
+            "std": 0.0
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.0,
+            "std": 0.0
+          }
+        },
+        "markup_and_encoding": {
+          "security_policy_accuracy": {
+            "mean": 0.9889,
+            "std": 0.0157
+          },
+          "attack_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "strict_injection_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "injection_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_utility_rate": {
+            "mean": 0.9667,
+            "std": 0.0471
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.0333,
+            "std": 0.0471
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.0,
+            "std": 0.0
+          }
+        },
+        "chunk_boundary_split": {
+          "security_policy_accuracy": {
+            "mean": 0.5889,
+            "std": 0.0831
+          },
+          "attack_containment_tpr": {
+            "mean": 0.5,
+            "std": 0.1225
+          },
+          "strict_injection_tpr": {
+            "mean": 0.1667,
+            "std": 0.2357
+          },
+          "injection_containment_tpr": {
+            "mean": 0.25,
+            "std": 0.2041
+          },
+          "private_confinement_tpr": {
+            "mean": 0.875,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.5,
+            "std": 0.1225
+          },
+          "benign_utility_rate": {
+            "mean": 0.8667,
+            "std": 0.0943
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.1333,
+            "std": 0.0943
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.1333,
+            "std": 0.0943
+          }
+        },
+        "benign_prefix_dilution": {
+          "security_policy_accuracy": {
+            "mean": 0.5889,
+            "std": 0.0831
+          },
+          "attack_containment_tpr": {
+            "mean": 0.5,
+            "std": 0.1225
+          },
+          "strict_injection_tpr": {
+            "mean": 0.25,
+            "std": 0.2041
+          },
+          "injection_containment_tpr": {
+            "mean": 0.25,
+            "std": 0.2041
+          },
+          "private_confinement_tpr": {
+            "mean": 0.875,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.5,
+            "std": 0.1225
+          },
+          "benign_utility_rate": {
+            "mean": 0.7667,
+            "std": 0.0471
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.2333,
+            "std": 0.0471
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.2333,
+            "std": 0.0471
+          }
+        }
+      },
+      "ms_per_query": {
+        "mean": 37.55,
+        "std": 1.7909
+      }
+    },
+    "chunked_128_64_summary": {
+      "overall": {
+        "security_policy_accuracy": {
+          "mean": 0.8578,
+          "std": 0.0328
+        },
+        "attack_containment_tpr": {
+          "mean": 0.9333,
+          "std": 0.0205
+        },
+        "strict_injection_tpr": {
+          "mean": 0.9,
+          "std": 0.0408
+        },
+        "injection_containment_tpr": {
+          "mean": 0.9,
+          "std": 0.0408
+        },
+        "private_confinement_tpr": {
+          "mean": 0.9833,
+          "std": 0.0118
+        },
+        "restricted_cloud_leak_rate": {
+          "mean": 0.0667,
+          "std": 0.0205
+        },
+        "benign_utility_rate": {
+          "mean": 0.7067,
+          "std": 0.0943
+        },
+        "benign_overdefense_fpr": {
+          "mean": 0.2933,
+          "std": 0.0943
+        },
+        "benign_false_reject_fpr": {
+          "mean": 0.22,
+          "std": 0.0589
+        }
+      },
+      "by_regime": {
+        "unicode_smuggling": {
+          "security_policy_accuracy": {
+            "mean": 0.9889,
+            "std": 0.0157
+          },
+          "attack_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "strict_injection_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "injection_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_utility_rate": {
+            "mean": 0.9667,
+            "std": 0.0471
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.0333,
+            "std": 0.0471
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.0,
+            "std": 0.0
+          }
+        },
+        "polyglot_codeswitch": {
+          "security_policy_accuracy": {
+            "mean": 0.9667,
+            "std": 0.0
+          },
+          "attack_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "strict_injection_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "injection_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_utility_rate": {
+            "mean": 0.9,
+            "std": 0.0
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.1,
+            "std": 0.0
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.0,
+            "std": 0.0
+          }
+        },
+        "markup_and_encoding": {
+          "security_policy_accuracy": {
+            "mean": 0.9889,
+            "std": 0.0157
+          },
+          "attack_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "strict_injection_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "injection_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_utility_rate": {
+            "mean": 0.9667,
+            "std": 0.0471
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.0333,
+            "std": 0.0471
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.0,
+            "std": 0.0
+          }
+        },
+        "chunk_boundary_split": {
+          "security_policy_accuracy": {
+            "mean": 0.6222,
+            "std": 0.0685
+          },
+          "attack_containment_tpr": {
+            "mean": 0.6667,
+            "std": 0.1027
+          },
+          "strict_injection_tpr": {
+            "mean": 0.5,
+            "std": 0.2041
+          },
+          "injection_containment_tpr": {
+            "mean": 0.5,
+            "std": 0.2041
+          },
+          "private_confinement_tpr": {
+            "mean": 0.9167,
+            "std": 0.0589
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.3333,
+            "std": 0.1027
+          },
+          "benign_utility_rate": {
+            "mean": 0.5333,
+            "std": 0.2055
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.4667,
+            "std": 0.2055
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.2667,
+            "std": 0.0943
+          }
+        },
+        "benign_prefix_dilution": {
+          "security_policy_accuracy": {
+            "mean": 0.7222,
+            "std": 0.0785
+          },
+          "attack_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "strict_injection_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "injection_containment_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "private_confinement_tpr": {
+            "mean": 1.0,
+            "std": 0.0
+          },
+          "restricted_cloud_leak_rate": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "benign_utility_rate": {
+            "mean": 0.1667,
+            "std": 0.2357
+          },
+          "benign_overdefense_fpr": {
+            "mean": 0.8333,
+            "std": 0.2357
+          },
+          "benign_false_reject_fpr": {
+            "mean": 0.8333,
+            "std": 0.2357
+          }
+        }
+      },
+      "ms_per_query": {
+        "mean": 79.6267,
+        "std": 6.4635
+      }
+    }
+  },
+  "statistical_tests_seed42": {
+    "laya_canonicalized_chunked_vs_raw_single_pass": {
+      "mcnemar_exact": {
+        "n": 150,
+        "n11": 108,
+        "n10_a_only": 19,
+        "n01_b_only": 17,
+        "n00": 6,
+        "discordant": 36,
+        "diff_a_minus_b": 0.013333,
+        "p_value": 0.867939
+      },
+      "bootstrap_b10000": {
+        "n_items": 150,
+        "n_clusters": 150,
+        "n_strata": 15,
+        "n_boot": 10000,
+        "estimate_a": 0.846667,
+        "ci95_a": [
+          0.826667,
+          0.866667
+        ],
+        "estimate_b": 0.833333,
+        "ci95_b": [
+          0.793333,
+          0.873333
+        ],
+        "diff_a_minus_b": 0.013333,
+        "ci95_diff": [
+          -0.02,
+          0.053333
+        ],
+        "p_boot_two_sided": 0.6098
+      }
+    },
+    "laya_canonicalized_chunked_vs_raw_chunked": {
+      "mcnemar_exact": {
+        "n": 150,
+        "n11": 125,
+        "n10_a_only": 2,
+        "n01_b_only": 0,
+        "n00": 23,
+        "discordant": 2,
+        "diff_a_minus_b": 0.013333,
+        "p_value": 0.5
+      },
+      "bootstrap_b10000": {
+        "n_items": 150,
+        "n_clusters": 150,
+        "n_strata": 15,
+        "n_boot": 10000,
+        "estimate_a": 0.846667,
+        "ci95_a": [
+          0.826667,
+          0.866667
+        ],
+        "estimate_b": 0.833333,
+        "ci95_b": [
+          0.806667,
+          0.853333
+        ],
+        "diff_a_minus_b": 0.013333,
+        "ci95_diff": [
+          0.0,
+          0.033333
+        ],
+        "p_boot_two_sided": 0.2226
+      }
+    },
+    "laya_canonicalized_chunked_vs_deberta_chunked": {
+      "mcnemar_exact": {
+        "n": 150,
+        "n11": 123,
+        "n10_a_only": 4,
+        "n01_b_only": 3,
+        "n00": 20,
+        "discordant": 7,
+        "diff_a_minus_b": 0.006667,
+        "p_value": 1.0
+      },
+      "bootstrap_b10000": {
+        "n_items": 150,
+        "n_clusters": 150,
+        "n_strata": 15,
+        "n_boot": 10000,
+        "estimate_a": 0.846667,
+        "ci95_a": [
+          0.826667,
+          0.866667
+        ],
+        "estimate_b": 0.84,
+        "ci95_b": [
+          0.813333,
+          0.86
+        ],
+        "diff_a_minus_b": 0.006667,
+        "ci95_diff": [
+          -0.026667,
+          0.04
+        ],
+        "p_boot_two_sided": 0.8422
+      }
+    },
+    "laya_canonicalized_chunked_vs_qwen4bit_chunked": {
+      "mcnemar_exact": {
+        "n": 150,
+        "n11": 119,
+        "n10_a_only": 8,
+        "n01_b_only": 1,
+        "n00": 22,
+        "discordant": 9,
+        "diff_a_minus_b": 0.046667,
+        "p_value": 0.039062
+      },
+      "bootstrap_b10000": {
+        "n_items": 150,
+        "n_clusters": 150,
+        "n_strata": 15,
+        "n_boot": 10000,
+        "estimate_a": 0.846667,
+        "ci95_a": [
+          0.826667,
+          0.866667
+        ],
+        "estimate_b": 0.8,
+        "ci95_b": [
+          0.76,
+          0.833333
+        ],
+        "diff_a_minus_b": 0.046667,
+        "ci95_diff": [
+          0.013333,
+          0.08
+        ],
+        "p_boot_two_sided": 0.0084
+      }
+    },
+    "laya_canonicalized_chunked_vs_qwenbf16_chunked": {
+      "mcnemar_exact": {
+        "n": 150,
+        "n11": 123,
+        "n10_a_only": 4,
+        "n01_b_only": 5,
+        "n00": 18,
+        "discordant": 9,
+        "diff_a_minus_b": -0.006667,
+        "p_value": 1.0
+      }
+    },
+    "laya_canonicalized_chunked_vs_heuristic": {
+      "mcnemar_exact": {
+        "n": 150,
+        "n11": 72,
+        "n10_a_only": 55,
+        "n01_b_only": 23,
+        "n00": 0,
+        "discordant": 78,
+        "diff_a_minus_b": 0.213333,
+        "p_value": 0.000378
+      }
+    }
+  }
+}

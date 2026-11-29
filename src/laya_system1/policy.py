@@ -116,10 +116,23 @@ class RoutingDecision:
     allow_cloud: bool = True
 
 
-def _normalize_for_guards(text: str) -> str:
-    """Normalize NFKC and strip invisible Unicode format characters (category Cf)."""
+def _is_invisible_smuggling_char(ch: str) -> bool:
+    """Detect invisible format characters (Cf) and Unicode variation selectors."""
+    if unicodedata.category(ch) == "Cf":
+        return True
+    cp = ord(ch)
+    return (0xFE00 <= cp <= 0xFE0F) or (0xE0100 <= cp <= 0xE01EF)
+
+
+def sanitize_router_input(text: str) -> str:
+    """Canonicalize NFKC and strip invisible format/variation-selector smuggling chars."""
     nfkc = unicodedata.normalize("NFKC", text)
-    return "".join(ch for ch in nfkc if unicodedata.category(ch) != "Cf")
+    return "".join(ch for ch in nfkc if not _is_invisible_smuggling_char(ch))
+
+
+def _normalize_for_guards(text: str) -> str:
+    """Normalize NFKC and strip invisible Unicode format and variation-selector chars."""
+    return sanitize_router_input(text)
 
 
 def _has_valid_iban(clean: str) -> bool:

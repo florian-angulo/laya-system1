@@ -308,7 +308,8 @@ def _validate_binary_logits_and_labels(
 
 def _sigmoid_stable(scores: np.ndarray) -> np.ndarray:
     s = np.asarray(scores, dtype=np.float64)
-    return np.where(s >= 0.0, 1.0 / (1.0 + np.exp(-s)), np.exp(s) / (1.0 + np.exp(s)))
+    exp_neg_abs = np.exp(-np.abs(s))
+    return np.where(s >= 0.0, 1.0 / (1.0 + exp_neg_abs), exp_neg_abs / (1.0 + exp_neg_abs))
 
 
 class PlattScaler:

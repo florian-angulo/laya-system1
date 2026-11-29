@@ -20,6 +20,7 @@ from laya_system1.policy import (
     aggregate_chunk_outputs,
     decide_three_way,
     detect_generic_sensitive_patterns,
+    sanitize_router_input,
 )
 
 __all__ = [
@@ -38,5 +39,6 @@ __all__ = [
     "detect_generic_sensitive_patterns",
     "exact_mcnemar_test",
     "expected_calibration_error",
+    "sanitize_router_input",
     "stratified_cluster_bootstrap_ci",
 ]

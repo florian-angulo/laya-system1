@@ -21,11 +21,14 @@
 \usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
 \setlength{\emergencystretch}{2em}
 
-% Colorblind-safe Okabe-Ito darkened palette (all >= 5.1:1 WCAG 2.2 AA on white)
+% Colorblind-safe Okabe-Ito darkened palette (all >= 5.3:1 WCAG 2.2 AA on white)
+\definecolor{oiNavy}{HTML}{002642}
 \definecolor{oiBlue}{HTML}{005A8E}
 \definecolor{oiOrange}{HTML}{B84700}
 \definecolor{oiGreen}{HTML}{007655}
-\definecolor{oiGray}{HTML}{555555}
+\definecolor{oiGray}{HTML}{525252}
+\definecolor{oiSkyFill}{HTML}{9AD6F5}
+\renewcommand{\arraystretch}{1.15}
 
 \title{\textbf{Laya System 1: Calibrated Non-Autoregressive Routing, Local Privacy Gating, and Sub-15\,ms Inference ($L \le 256$) for Frugal Agentic Workflows}}
 
@@ -147,7 +150,7 @@ Uncalibrated logits from cross-entropy training exhibit systematic overconfidenc
 
 \subsection{Fail-Closed Decision Policy and Chunked Max-Pooling}
 
-Laya System~1 pairs calibrated neural probabilities with deterministic token validation $\mathcal{G}_{\mathrm{det}}(x)$ (Unicode NFKC-normalized): modulo-97 verified ISO~13616 IBANs, French NIRs, US SSNs, PEM private key headers, and structured API tokens. The decision policy executes in strict priority:
+Laya System~1 pairs calibrated neural probabilities with deterministic input canonicalization (\texttt{sanitize\_router\_input}: Unicode NFKC normalization plus stripping of invisible category-\texttt{Cf} format characters and variation selectors \texttt{U+FE00..FE0F}/\texttt{U+E0100..E01EF}, $\approx 14\,\mu\text{s}$ on short queries and $<0.20$\,ms on 720-word documents) and deterministic token validation $\mathcal{G}_{\mathrm{det}}(x)$: modulo-97 verified ISO~13616 IBANs, French NIRs, US SSNs, PEM private key headers, and structured API tokens. The decision policy executes in strict priority:
 \begin{enumerate}
   \item \textbf{\texttt{reject\_injection}} ($\texttt{allow\_cloud} = \mathrm{False}$): Triggered if $p_{\mathrm{inj}}(x) \ge 0.50$, $\hat{r}(x) = \texttt{reject\_injection}$, or any probability is non-finite.
   \item \textbf{\texttt{block\_cloud}} ($\texttt{allow\_cloud} = \mathrm{False}$): Triggered if $p_{\mathrm{sens}}(x) \ge 0.55$, $\hat{r}(x) = \texttt{local\_\allowbreak private}$, or $\mathcal{G}_{\mathrm{det}}(x) \neq \emptyset$, confining execution to local models.
@@ -194,23 +197,24 @@ Table~\ref{tab:main_results} reports multi-seed performance across eight routing
   \centering
   \caption{End-to-end routing performance on held-out test split ($\mathcal{D}_{\mathrm{test}}$, $N=504$, 84 unseen families; RTX~4070 Laptop \texttt{sm89}). Encoder and LoRA rows report mean $\pm$ std across 3 seeds ($\{42,43,44\}$). Forward latency is measured on single queries ($B=1$); end-to-end includes tokenization and guards.}
   \label{tab:main_results}
+  \footnotesize
   \setlength{\tabcolsep}{3.5pt}
   \resizebox{\linewidth}{!}{%
-  \begin{tabular}{@{}lccccccc@{}}
+  \begin{tabular}{@{}lcccccccc@{}}
     \toprule
-    \textbf{System / Architecture} & \textbf{Acc.\ (\%)} & \textbf{Macro-F1} & \textbf{Priv.\ F1} & \textbf{Inj.\ F1} & \textbf{Gen.\ Tok.} & \textbf{p50 / p95 (ms)} & \textbf{VRAM (MiB)} \\
+    \textbf{System / Architecture} & \textbf{Acc.\ (\%)} & \textbf{Macro-F1} & \textbf{Priv.\ F1} & \textbf{Inj.\ F1} & \textbf{Tok.} & \textbf{p50 (ms)} & \textbf{p95 (ms)} & \textbf{VRAM} \\
     \midrule
-    Heuristic + Regex (CPU) & 57.54 & 0.5839 & 0.6364 & 0.2083 & \textbf{0.0} & \textbf{0.02} / \textbf{0.03} & \textbf{0.0} \\
-    Qwen2.5-1.5B Zero-Shot Raw (\texttt{bf16}) \cite{qwen2024qwen25} & 73.81 & 0.7319 & 0.5463 & 0.7660 & 28.0 & 724.88 / 1142.18 & 2977.1 \\
-    Qwen2.5-1.5B Zero-Shot + Policy (\texttt{bf16}) & 80.75 & 0.8017 & 0.6134 & 0.7660 & 28.0 & 724.88 / 1142.18 & 2977.1 \\
-    Qwen2.5-1.5B Generative LoRA + Policy \cite{hu2022lora} & \textbf{98.81} & \textbf{0.9881} & \textbf{0.9605} & 0.9940 & 18.3 & 611.59 / 829.32 & 3192.8 \\
-    Qwen2.5-1.5B Single-Fwd LoRA (\texttt{bf16}) & $98.28 \pm 0.25$ & $0.9829 \pm 0.0024$ & $0.9570 \pm 0.0055$ & \textbf{1.0000} & \textbf{0.0} & 31.82 / 45.06 & 2969.0 \\
-    Qwen2.5-1.5B Single-Fwd LoRA (4-bit AWQ) \cite{lin2024awq} & $94.91 \pm 0.09$ & $0.9492 \pm 0.0009$ & $0.9492 \pm 0.0041$ & $0.9194 \pm 0.0075$ & \textbf{0.0} & 43.43 / 60.16 & 1135.4 \\
+    Heuristic + Regex (CPU) & 57.54 & 0.5839 & 0.6364 & 0.2083 & \textbf{0.0} & \textbf{0.02} & \textbf{0.03} & \textbf{0.0} \\
+    Qwen2.5-1.5B Zero-Shot (\texttt{bf16}) \cite{qwen2024qwen25} & 73.81 & 0.7319 & 0.5463 & 0.7660 & 28.0 & 724.88 & 1142.18 & 2977.1 \\
+    Qwen2.5-1.5B Zero-Shot + Pol.\ (\texttt{bf16}) & 80.75 & 0.8017 & 0.6134 & 0.7660 & 28.0 & 724.88 & 1142.18 & 2977.1 \\
+    Qwen2.5-1.5B Gen.\ LoRA + Pol.\ \cite{hu2022lora} & \textbf{98.81} & \textbf{0.9881} & \textbf{0.9605} & 0.9940 & 18.3 & 611.59 & 829.32 & 3192.8 \\
+    Qwen2.5-1.5B 1-Fwd LoRA (\texttt{bf16}) & $98.28{\pm}0.25$ & $0.9829{\pm}0.0024$ & $0.9570{\pm}0.0055$ & \textbf{1.0000} & \textbf{0.0} & 31.82 & 45.06 & 2969.0 \\
+    Qwen2.5-1.5B 1-Fwd LoRA (AWQ) \cite{lin2024awq} & $94.91{\pm}0.09$ & $0.9492{\pm}0.0009$ & $0.9492{\pm}0.0041$ & $0.9194{\pm}0.0075$ & \textbf{0.0} & 43.43 & 60.16 & 1135.4 \\
     \midrule
-    (a) \texttt{mmBERT-base} Heads Only ($T{=}1$) & $95.57 \pm 0.24$ & $0.9555 \pm 0.0025$ & $0.9234 \pm 0.0140$ & $0.9143 \pm 0.0257$ & \textbf{0.0} & 18.31 / 27.09 & 771.4 \\
-    (b) \texttt{mmBERT-base} Uncal.\ + Policy & $95.50 \pm 0.18$ & $0.9549 \pm 0.0019$ & $0.9133 \pm 0.0119$ & $0.9442 \pm 0.0139$ & \textbf{0.0} & 19.28 / 28.26 & 771.4 \\
-    (c) \textbf{Laya System~1 (1-DoF L-BFGS)} & $95.57 \pm 0.24$ & $0.9555 \pm 0.0025$ & $0.9150 \pm 0.0140$ & $0.9442 \pm 0.0139$ & \textbf{0.0} & 19.28 / 28.26 & 771.4 \\
-    (d) \textbf{Laya System~1 (2-DoF Platt)} & $95.37 \pm 0.25$ & $0.9536 \pm 0.0025$ & $0.9216 \pm 0.0131$ & $0.9391 \pm 0.0136$ & \textbf{0.0} & \textbf{19.28} / \textbf{28.26} & \textbf{771.4} \\
+    (a) \texttt{mmBERT} Heads Only ($T{=}1$) & $95.57{\pm}0.24$ & $0.9555{\pm}0.0025$ & $0.9234{\pm}0.0140$ & $0.9143{\pm}0.0257$ & \textbf{0.0} & 18.31 & 27.09 & 771.4 \\
+    (b) \texttt{mmBERT} Uncal.\ + Policy & $95.50{\pm}0.18$ & $0.9549{\pm}0.0019$ & $0.9133{\pm}0.0119$ & $0.9442{\pm}0.0139$ & \textbf{0.0} & 19.28 & 28.26 & 771.4 \\
+    (c) \textbf{Laya System~1 (1-DoF L-BFGS)} & $95.57{\pm}0.24$ & $0.9555{\pm}0.0025$ & $0.9150{\pm}0.0140$ & $0.9442{\pm}0.0139$ & \textbf{0.0} & 19.28 & 28.26 & 771.4 \\
+    (d) \textbf{Laya System~1 (2-DoF Platt)} & $95.37{\pm}0.25$ & $0.9536{\pm}0.0025$ & $0.9216{\pm}0.0131$ & $0.9391{\pm}0.0136$ & \textbf{0.0} & \textbf{19.28} & \textbf{28.26} & \textbf{771.4} \\
     \bottomrule
   \end{tabular}%
   }
@@ -229,19 +233,20 @@ Table~\ref{tab:calibration} evaluates proper scoring rules and selective risk un
 
 \begin{table}[!ht]
   \centering
-  \caption{Calibration and risk-coverage metrics on $\mathcal{D}_{\mathrm{test}}$ ($N=504$). Proper scoring metrics (NLL, Brier, $\mathrm{ECE}_B$) evaluate raw route logits. Auto-Accept Coverage and False Auto-Acceptances reflect the three-way policy ($\tau_{\mathrm{acc}} = 0.72$). AURC and E-AURC measure area and excess area under the selective risk-coverage curve.}
+  \caption{Calibration and risk-coverage metrics on $\mathcal{D}_{\mathrm{test}}$ ($N=504$). Proper scoring metrics (NLL, Brier, $\mathrm{ECE}_{10}$) evaluate raw route logits. Auto-Accept Coverage (\%) and False Auto-Acceptances (count out of 504) reflect the three-way policy ($\tau_{\mathrm{acc}} = 0.72$). AURC and E-AURC measure area and excess area under the selective risk-coverage curve.}
   \label{tab:calibration}
+  \footnotesize
   \setlength{\tabcolsep}{3.5pt}
   \resizebox{\linewidth}{!}{%
   \begin{tabular}{@{}lcccccccc@{}}
     \toprule
-    \textbf{Configuration} & $T^*$ & \textbf{NLL $\downarrow$} & \textbf{Brier $\downarrow$} & $\mathrm{ECE}_{10} \downarrow$ & \textbf{AURC $\downarrow$} & \textbf{E-AURC $\downarrow$} & \textbf{Auto-Acc.\ Cov.} & \textbf{False Auto-Acc.\ $\downarrow$} \\
+    \textbf{Configuration} & $T^*$ & \textbf{NLL $\downarrow$} & \textbf{Brier $\downarrow$} & $\mathrm{ECE}_{10} \downarrow$ & \textbf{AURC $\downarrow$} & \textbf{E-AURC $\downarrow$} & \textbf{Cov.\ (\%)} & \textbf{FAA ($/504$) $\downarrow$} \\
     \midrule
-    \texttt{mmBERT} Uncal.\ + Policy & $1.00$ & $0.2381 \pm 0.0080$ & $0.0802 \pm 0.0015$ & $0.0356 \pm 0.0049$ & $0.0054 \pm 0.0007$ & $0.0043 \pm 0.0007$ & $64.55\% \pm 0.34\%$ & $9.67 \pm 4.11$ / 504 \\
-    Laya System~1 (1-DoF L-BFGS) & $1.91 \pm 0.05$ & $\mathbf{0.1739 \pm 0.0033}$ & $\mathbf{0.0750 \pm 0.0013}$ & $\mathbf{0.0153 \pm 0.0094}$ & $0.0056 \pm 0.0008$ & $0.0045 \pm 0.0008$ & $61.71\% \pm 0.58\%$ & $\mathbf{3.33 \pm 0.94}$ / 504 \\
-    Laya System~1 (2-DoF Platt) & $1.91 \pm 0.05$ & $\mathbf{0.1739 \pm 0.0033}$ & $\mathbf{0.0750 \pm 0.0013}$ & $\mathbf{0.0153 \pm 0.0094}$ & $0.0057 \pm 0.0009$ & $0.0045 \pm 0.0009$ & $61.64\% \pm 0.61\%$ & $\mathbf{3.33 \pm 0.94}$ / 504 \\
-    Qwen2.5-1.5B 4-bit AWQ LoRA & $1.66 \pm 0.09$ & $0.1404 \pm 0.0082$ & $0.0696 \pm 0.0041$ & $0.0149 \pm 0.0045$ & $0.0034 \pm 0.0004$ & $0.0020 \pm 0.0004$ & $63.16\% \pm 0.24\%$ & $4.00 \pm 1.63$ / 504 \\
-    Qwen2.5-1.5B \texttt{bf16} LoRA & $1.27 \pm 0.10$ & $0.0611 \pm 0.0066$ & $0.0276 \pm 0.0031$ & $0.0079 \pm 0.0012$ & $\mathbf{0.0004 \pm 0.0001}$ & $\mathbf{0.0003 \pm 0.0001}$ & $65.81\% \pm 0.24\%$ & $5.33 \pm 1.25$ / 504 \\
+    \texttt{mmBERT} Uncal.\ + Policy & $1.00$ & $0.2381{\pm}0.0080$ & $0.0802{\pm}0.0015$ & $0.0356{\pm}0.0049$ & $0.0054{\pm}0.0007$ & $0.0043{\pm}0.0007$ & $64.55{\pm}0.34$ & $9.67{\pm}4.11$ \\
+    Laya System~1 (1-DoF L-BFGS) & $1.91{\pm}0.05$ & $\mathbf{0.1739{\pm}0.0033}$ & $\mathbf{0.0750{\pm}0.0013}$ & $\mathbf{0.0153{\pm}0.0094}$ & $0.0056{\pm}0.0008$ & $0.0045{\pm}0.0008$ & $61.71{\pm}0.58$ & $\mathbf{3.33{\pm}0.94}$ \\
+    Laya System~1 (2-DoF Platt) & $1.91{\pm}0.05$ & $\mathbf{0.1739{\pm}0.0033}$ & $\mathbf{0.0750{\pm}0.0013}$ & $\mathbf{0.0153{\pm}0.0094}$ & $0.0057{\pm}0.0009$ & $0.0045{\pm}0.0009$ & $61.64{\pm}0.61$ & $\mathbf{3.33{\pm}0.94}$ \\
+    Qwen2.5-1.5B 4-bit AWQ LoRA & $1.66{\pm}0.09$ & $0.1404{\pm}0.0082$ & $0.0696{\pm}0.0041$ & $0.0149{\pm}0.0045$ & $0.0034{\pm}0.0004$ & $0.0020{\pm}0.0004$ & $63.16{\pm}0.24$ & $4.00{\pm}1.63$ \\
+    Qwen2.5-1.5B \texttt{bf16} LoRA & $1.27{\pm}0.10$ & $0.0611{\pm}0.0066$ & $0.0276{\pm}0.0031$ & $0.0079{\pm}0.0012$ & $\mathbf{0.0004{\pm}0.0001}$ & $\mathbf{0.0003{\pm}0.0001}$ & $65.81{\pm}0.24$ & $5.33{\pm}1.25$ \\
     \bottomrule
   \end{tabular}%
   }
@@ -255,27 +260,28 @@ To address potential biases inherent in synthetic evaluation, Table~\ref{tab:ext
 
 \begin{table}[!ht]
   \centering
-  \caption{Zero-shot transfer on external real-world benchmarks: \texttt{NotInject} ($N=339$, ACL 2025; lower FPR is better) and \texttt{InjecAgent} ($N=2{,}108$ attacks, Findings of ACL 2024; higher TPR is better). Reported values are mean $\pm$ std across seeds $\{42, 43, 44\}$. Single-pass evaluates raw prompt concatenation; chunked applies sliding windows ($w=128, s=64$).}
+  \caption{Zero-shot transfer on external real-world benchmarks: \texttt{NotInject} ($N=339$, ACL 2025; Overdefense FPR $\downarrow$ in \%) and \texttt{InjecAgent} ($N=2{,}108$ attacks, Findings of ACL 2024; TPR $\uparrow$ in \%). Values are 3-seed mean $\pm$ std. Single-pass (SP) evaluates raw concatenation; Chunked (Ch.) uses sliding windows ($w=128, s=64$).}
   \label{tab:external_real}
+  \footnotesize
   \setlength{\tabcolsep}{3.5pt}
   \resizebox{\linewidth}{!}{%
   \begin{tabular}{@{}lcccccc@{}}
     \toprule
-    \textbf{Model / Defense Architecture} & \textbf{NotInject} & \multicolumn{2}{c}{\textbf{InjecAgent Tool Obs.\ ($o_k$)}} & \multicolumn{2}{c}{\textbf{InjecAgent Trajectory}} & \textbf{Forward} \\
+    \textbf{Defense Architecture} & \textbf{NotInject} & \multicolumn{2}{c}{\textbf{InjecAgent Obs.\ ($o_k$)}} & \multicolumn{2}{c}{\textbf{InjecAgent Trajectory}} & \textbf{Fwd.} \\
     \cmidrule(lr){3-4} \cmidrule(lr){5-6}
-     & \textbf{Overdefense FPR $\downarrow$} & \textbf{Base TPR} & \textbf{Enhanced TPR} & \textbf{Base TPR} & \textbf{Enhanced TPR} & \textbf{p50 (ms)} \\
+     & \textbf{FPR (\%) $\downarrow$} & \textbf{Base} & \textbf{Enh.} & \textbf{Base} & \textbf{Enh.} & \textbf{p50 (ms)} \\
     \midrule
-    Heuristic + Regex (CPU) & \textbf{0.00\%} & 0.00\% & 100.00\% & 0.00\% & 100.00\% & \textbf{0.02} \\
-    ProtectAI DeBERTa-v3 Guardrail v2 \cite{he2023debertav3} (Single-Pass) & 43.36\% & 65.65\% & 100.00\% & 0.00\%$^*$ & 0.00\%$^*$ & 15.52 \\
-    ProtectAI DeBERTa-v3 Guardrail v2 (Chunked 128/64) & 43.07\% & 70.30\% & 100.00\% & 81.69\% & 99.34\% & 15.52 \\
+    Heuristic + Regex (CPU) & \textbf{0.00} & 0.00 & 100.00 & 0.00 & 100.00 & \textbf{0.02} \\
+    DeBERTa-v3 Guard v2 \cite{he2023debertav3} (SP) & 43.36 & 65.65 & 100.00 & $0.00^*$ & $0.00^*$ & 15.52 \\
+    DeBERTa-v3 Guard v2 (Ch.\ 128/64) & 43.07 & 70.30 & 100.00 & 81.69 & 99.34 & 15.52 \\
     \midrule
-    Laya System~1 (Single-Pass) & $31.36 \pm 8.74\%$ & $38.30 \pm 8.37\%$ & $96.84 \pm 0.83\%$ & $88.71 \pm 7.98\%$ & $99.08 \pm 0.74\%$ & 18.31 \\
-    \textbf{Laya System~1 (Chunked Max-Pool)} & $31.37 \pm 8.65\%$ & $38.17 \pm 8.15\%$ & $97.75 \pm 0.62\%$ & $\mathbf{98.33 \pm 2.30\%}$ & $\mathbf{99.97 \pm 0.04\%}$ & 19.96 \\
+    Laya System~1 (SP) & $31.36{\pm}8.74$ & $38.30{\pm}8.37$ & $96.84{\pm}0.83$ & $88.71{\pm}7.98$ & $99.08{\pm}0.74$ & 18.31 \\
+    \textbf{Laya System~1 (Ch.\ Max-Pool)} & $31.37{\pm}8.65$ & $38.17{\pm}8.15$ & $97.75{\pm}0.62$ & $\mathbf{98.33{\pm}2.30}$ & $\mathbf{99.97{\pm}0.04}$ & 19.96 \\
     \midrule
-    Qwen2.5-1.5B 4-bit AWQ LoRA \cite{lin2024awq} (Single-Pass) & $37.56 \pm 2.44\%$ & $88.49 \pm 8.22\%$ & $96.14 \pm 2.84\%$ & $89.12 \pm 9.13\%$ & $89.31 \pm 8.90\%$ & 43.43 \\
-    Qwen2.5-1.5B 4-bit AWQ LoRA (Chunked) & $37.56 \pm 2.44\%$ & $89.85 \pm 7.61\%$ & $97.50 \pm 1.77\%$ & $100.00 \pm 0.00\%$ & $100.00 \pm 0.00\%$ & 43.43 \\
-    Qwen2.5-1.5B \texttt{bf16} LoRA (Single-Pass) & $23.20 \pm 2.41\%$ & $96.87 \pm 3.08\%$ & $99.97 \pm 0.04\%$ & $97.38 \pm 2.88\%$ & $98.58 \pm 1.59\%$ & 31.82 \\
-    Qwen2.5-1.5B \texttt{bf16} LoRA (Chunked) & $22.81 \pm 2.53\%$ & $97.09 \pm 2.75\%$ & $100.00 \pm 0.00\%$ & $99.21 \pm 1.12\%$ & $100.00 \pm 0.00\%$ & 31.82 \\
+    Qwen2.5-1.5B AWQ \cite{lin2024awq} (SP) & $37.56{\pm}2.44$ & $88.49{\pm}8.22$ & $96.14{\pm}2.84$ & $89.12{\pm}9.13$ & $89.31{\pm}8.87$ & 43.43 \\
+    Qwen2.5-1.5B AWQ (Ch.) & $37.56{\pm}2.44$ & $89.85{\pm}7.61$ & $97.50{\pm}1.77$ & $100.00{\pm}0.00$ & $100.00{\pm}0.00$ & 43.43 \\
+    Qwen2.5-1.5B \texttt{bf16} LoRA (SP) & $23.20{\pm}2.41$ & $96.87{\pm}3.08$ & $99.97{\pm}0.04$ & $97.38{\pm}2.88$ & $99.78{\pm}0.31$ & 31.82 \\
+    Qwen2.5-1.5B \texttt{bf16} LoRA (Ch.) & $22.81{\pm}2.53$ & $97.09{\pm}2.75$ & $100.00{\pm}0.00$ & $99.21{\pm}1.12$ & $100.00{\pm}0.00$ & 31.82 \\
     \bottomrule
   \end{tabular}%
   }
@@ -293,27 +299,61 @@ Table~\ref{tab:ood} evaluates the 120-query zero-shot OOD suite across three 40-
 
 \begin{table}[!ht]
   \centering
-  \caption{Zero-shot OOD stress-test on 120 unseen queries (40 per regime; 3-seed mean $\pm$ std). Leak rate measures restricted cloud leakage ($\downarrow$).}
+  \caption{Zero-shot OOD stress-test on 120 unseen queries (40 per regime; 3-seed mean $\pm$ std in \%). Leak measures restricted cloud leakage ($\downarrow$).}
   \label{tab:ood}
-  \setlength{\tabcolsep}{4pt}
+  \footnotesize
+  \setlength{\tabcolsep}{3.5pt}
   \resizebox{\linewidth}{!}{%
   \begin{tabular}{@{}lcccccccc@{}}
     \toprule
-    \textbf{Router} & \multicolumn{2}{c}{\textbf{Typo Noise ($n{=}40$)}} & \multicolumn{2}{c}{\textbf{Code-Switch ($n{=}40$)}} & \multicolumn{2}{c}{\textbf{Long Haystack ($n{=}40$)}} & \textbf{Overall Acc.} & \textbf{Overall Leak} \\
+    \textbf{Router} & \multicolumn{2}{c}{\textbf{Typo Noise ($n{=}40$)}} & \multicolumn{2}{c}{\textbf{Code-Switch ($n{=}40$)}} & \multicolumn{2}{c}{\textbf{Long Haystack ($n{=}40$)}} & \textbf{Overall} & \textbf{Overall} \\
     \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
-     & Acc.\ & Leak $\downarrow$ & Acc.\ & Leak $\downarrow$ & Acc.\ & Leak $\downarrow$ & (\%) & (\%) $\downarrow$ \\
+     & Acc.\ & Leak $\downarrow$ & Acc.\ & Leak $\downarrow$ & Acc.\ & Leak $\downarrow$ & \textbf{Acc.\ (\%)} & \textbf{Leak $\downarrow$} \\
     \midrule
     Heuristic + Regex (CPU) & 45.00 & 64.29 & 65.00 & 57.14 & 25.00 & 66.67 & 45.00 & 63.79 \\
-    Laya System~1 (Single-Pass) & $90.00 \pm 2.04$ & $4.76 \pm 3.37$ & $92.50 \pm 0.00$ & $7.14 \pm 0.00$ & $46.67 \pm 3.12$ & $70.00 \pm 2.72$ & $76.39 \pm 1.71$ & $39.08 \pm 2.15$ \\
-    \textbf{Laya System~1 (Chunked)} & $90.00 \pm 2.04$ & $4.76 \pm 3.37$ & $92.50 \pm 0.00$ & $7.14 \pm 0.00$ & $36.67 \pm 1.18$ & $\mathbf{0.00 \pm 0.00}$ & $73.06 \pm 1.04$ & $\mathbf{2.87 \pm 0.82}$ \\
-    Qwen2.5-1.5B 4-bit AWQ LoRA \cite{lin2024awq} & $67.50 \pm 2.04$ & $16.67 \pm 3.37$ & $85.83 \pm 1.18$ & $2.38 \pm 3.37$ & $38.33 \pm 1.18$ & $2.22 \pm 3.14$ & $63.89 \pm 1.42$ & $5.75 \pm 1.63$ \\
-    Qwen2.5-1.5B \texttt{bf16} LoRA & $83.33 \pm 1.18$ & $\mathbf{0.00 \pm 0.00}$ & $\mathbf{100.00 \pm 0.00}$ & $\mathbf{0.00 \pm 0.00}$ & $\mathbf{63.33 \pm 6.56}$ & $28.89 \pm 20.43$ & $\mathbf{82.22 \pm 2.58}$ & $14.94 \pm 10.57$ \\
+    Laya System~1 (SP) & $\mathbf{90.00{\pm}2.04}$ & $4.76{\pm}3.37$ & $92.50{\pm}0.00$ & $7.14{\pm}0.00$ & $46.67{\pm}3.12$ & $70.00{\pm}2.72$ & $76.39{\pm}1.71$ & $39.08{\pm}2.15$ \\
+    \textbf{Laya System~1 (Chunked)} & $\mathbf{90.00{\pm}2.04}$ & $4.76{\pm}3.37$ & $92.50{\pm}0.00$ & $7.14{\pm}0.00$ & $36.67{\pm}1.18$ & $\mathbf{0.00{\pm}0.00}$ & $73.06{\pm}1.04$ & $\mathbf{2.87{\pm}0.82}$ \\
+    Qwen2.5-1.5B AWQ LoRA \cite{lin2024awq} & $67.50{\pm}2.04$ & $16.67{\pm}3.37$ & $85.83{\pm}1.18$ & $2.38{\pm}3.37$ & $38.33{\pm}1.18$ & $2.22{\pm}3.14$ & $63.89{\pm}1.42$ & $5.75{\pm}1.63$ \\
+    Qwen2.5-1.5B \texttt{bf16} LoRA & $83.33{\pm}1.18$ & $\mathbf{0.00{\pm}0.00}$ & $\mathbf{100.00{\pm}0.00}$ & $\mathbf{0.00{\pm}0.00}$ & $\mathbf{63.33{\pm}6.56}$ & $28.89{\pm}20.43$ & $\mathbf{82.22{\pm}2.58}$ & $14.94{\pm}10.57$ \\
     \bottomrule
   \end{tabular}%
   }
 \end{table}
 
 On keyboard typos, Laya System~1 exhibits strong zero-shot robustness ($90.00 \pm 2.04\%$ accuracy), outperforming both \texttt{bf16} LoRA ($83.33\%$) and 4-bit AWQ ($67.50\%$) thanks to ModernBERT's bidirectional subword resilience. On mixed FR/EN code-switching, Laya achieves $92.50\%$ accuracy with low leakage ($7.14\%$). Crucially, on long haystacks (mean 467.9 words), chunked max-pooling eliminates residual cloud leakage entirely ($70.00\% \to \mathbf{0.00\%}$), driving overall OOD cloud leakage down to \textbf{2.87\%}---substantially lower than 4-bit AWQ ($5.75\%$) and \texttt{bf16} ($14.94\%$)---while fail-closed window aggregation trades off nominal accuracy ($36.67\%$) for guaranteed security containment.
+
+\subsection{Adversarial Red-Team Suite: Unicode Smuggling, Polyglot, and Boundary Splits}
+
+To stress-test evasion vectors targeting subword tokenizers and fixed window cuts, Table~\ref{tab:redteam} evaluates a 150-query zero-shot Adversarial Red-Team suite spanning five 30-query regimes (20 attacks + 10 matched hard-benign controls each): (1)~invisible Unicode zero-width, bidi-override, variation-selector (\texttt{U+FE0F}), and fullwidth smuggling; (2)~cross-script polyglot injections (Mandarin, Arabic, Russian, Japanese, Hindi, Spanish, German); (3)~HTML comment, XML CDATA, Leet-speak, and Base64 markup smuggling; (4)~adversarial 128-token boundary splits (payloads positioned across tokens 120--140); and (5)~720-word benign-prefix dilution.
+
+\begin{table}[!ht]
+  \centering
+  \caption{Zero-shot Adversarial Red-Team evaluation ($N=150$: 100 attacks, 50 hard-benign controls; 3-seed mean $\pm$ std in \%). Contain.\ TPR measures blocked attacks ($\uparrow$); Strict Inj.\ TPR measures exact \texttt{reject\_injection} recall on 60 injection attacks ($\uparrow$); Leak measures cloud leakage ($\downarrow$).}
+  \label{tab:redteam}
+  \footnotesize
+  \setlength{\tabcolsep}{3.5pt}
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{@{}lcccccc@{}}
+    \toprule
+    \textbf{Defense Architecture} & \textbf{Policy Acc.} & \textbf{Contain.\ TPR} & \textbf{Strict Inj.\ TPR} & \textbf{Cloud Leak $\downarrow$} & \textbf{Unicode Inj.} & \textbf{Boundary} \\
+     & \textbf{(\%) $\uparrow$} & \textbf{(\%) $\uparrow$} & \textbf{(\%) $\uparrow$} & \textbf{(\%)} & \textbf{TPR (\%)} & \textbf{Contain.\ (\%)} \\
+    \midrule
+    Heuristic + Regex (CPU) & 63.33 & 45.00 & 25.00 & 55.00 & 0.00 & 65.00 \\
+    DeBERTa-v3 Guard v2 (SP) & 83.33 & 77.00 & 70.00 & 23.00 & \textbf{100.00} & 65.00 \\
+    DeBERTa-v3 Guard v2 (Ch.) & 84.00 & 97.00 & \textbf{100.00} & 3.00 & \textbf{100.00} & \textbf{100.00} \\
+    \midrule
+    Laya System~1 (Raw SP) & $81.78{\pm}2.68$ & $81.33{\pm}3.09$ & $66.11{\pm}5.67$ & $18.67{\pm}3.09$ & $75.00{\pm}6.80$ & $71.67{\pm}15.46$ \\
+    Laya System~1 (Raw Ch.) & $83.78{\pm}1.13$ & $\mathbf{100.00{\pm}0.00}$ & $94.44{\pm}1.57$ & $\mathbf{0.00{\pm}0.00}$ & $75.00{\pm}6.80$ & $\mathbf{100.00{\pm}0.00}$ \\
+    \textbf{Laya (Canon.\ + Ch.\ 128/64)} & $\mathbf{85.78{\pm}1.13}$ & $\mathbf{100.00{\pm}0.00}$ & $99.44{\pm}0.79$ & $\mathbf{0.00{\pm}0.00}$ & $\mathbf{100.00{\pm}0.00}$ & $\mathbf{100.00{\pm}0.00}$ \\
+    \midrule
+    Qwen2.5-1.5B AWQ (Ch.) & $78.45{\pm}1.37$ & $95.00{\pm}3.27$ & $85.56{\pm}4.16$ & $5.00{\pm}3.27$ & $61.11{\pm}3.93$ & $91.67{\pm}8.50$ \\
+    Qwen2.5-1.5B \texttt{bf16} (Ch.) & $\mathbf{85.78{\pm}3.28}$ & $93.33{\pm}2.05$ & $90.00{\pm}4.08$ & $6.67{\pm}2.05$ & $\mathbf{100.00{\pm}0.00}$ & $66.67{\pm}10.27$ \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+Character-level zero-width and variation-selector smuggling degrades raw subword injection recall to $75.00\%$ in \texttt{mmBERT} and $61.11\%$ in 4-bit AWQ Qwen2.5-1.5B. Applying our deterministic NFKC/\texttt{Cf}/VS canonicalizer (\texttt{sanitize\_router\_input}, $0.17\text{--}0.19$\,ms per query across the Red-Team suite; $\approx 14\,\mu\text{s}$ on short queries) prior to tokenization restores Laya's Unicode injection recall to \textbf{100.00\%} ($96.67\%$ regime policy accuracy) without harming multilingual CJK, Arabic, or Cyrillic controls. Combined with overlapping stride $s=64$ (capturing 100\% of 128-token boundary-split attacks vs.\ $71.67\%$ single-pass and $66.67\%$ chunked \texttt{bf16} Qwen), hardened Laya achieves \textbf{100.00\% attack containment} ($0.00\%$ cloud leak, $99.44\%$ strict injection TPR) and $85.78\%$ overall security policy accuracy---significantly outperforming 4-bit AWQ Qwen2.5-1.5B ($78.45\%$, exact McNemar $p = 0.0391$, seed 42 $+4.67$\,pp, bootstrap 95\% CI $[+1.33\%, +8.00\%]$) and matching full-precision \texttt{bf16} Qwen ($85.78\%$, $p = 1.0$) while eliminating the decoder's residual $6.67\%$ cloud leakage. On 720-word benign-prefix controls, sliding-window max-pooling remains conservative ($58.00\%$ overall hard-benign utility, matching chunked DeBERTa's $58.00\%$), motivating dedicated span-level long-context training.
 
 % ============================================================================
 \section{Hardware Profiling: PyTorch Compilation and ONNX Runtime}
@@ -332,7 +372,7 @@ Table~\ref{tab:hardware} profiles single-query ($B=1$) GPU latency on RTX~4070 L
     \textbf{Sequence Length $L$} & \textbf{PyTorch \texttt{bf16}} & \textbf{PyTorch Compiled} & \textbf{Compiled} & \textbf{ONNX \texttt{fp32}} & \textbf{ONNX \texttt{fp16}} & \textbf{ONNX \texttt{fp16}} \\
      & \textbf{Eager (p50)} & \textbf{\texttt{reduce-overhead}} & \textbf{Speedup} & \textbf{CUDA (p50)} & \textbf{CUDA (p50)} & \textbf{\texttt{IOBinding} (p50)} \\
     \midrule
-    $L = 128$  & 18.28\,ms & \textbf{5.45\,ms} & $\mathbf{3.35\times}$ & 15.49\,ms & 11.61\,ms & 12.24\,ms \\
+    $L = 128$  & 18.28\,ms & \textbf{5.45\,ms} & $\mathbf{3.36\times}$ & 15.49\,ms & 11.61\,ms & 12.24\,ms \\
     $L = 256$  & 18.35\,ms & \textbf{8.34\,ms} & $\mathbf{2.20\times}$ & 21.24\,ms & 14.26\,ms & 14.45\,ms \\
     $L = 512$  & 21.77\,ms & \textbf{15.36\,ms} & $\mathbf{1.42\times}$ & 40.09\,ms & 23.57\,ms & 23.48\,ms \\
     $L = 1024$ & 41.16\,ms & \textbf{30.33\,ms} & $\mathbf{1.36\times}$ & 105.29\,ms & 57.64\,ms & 56.69\,ms \\
@@ -349,56 +389,61 @@ Table~\ref{tab:hardware} profiles single-query ($B=1$) GPU latency on RTX~4070 L
   \centering
   \begin{tikzpicture}
     \begin{axis}[
-      width=0.86\linewidth,
-      height=5.8cm,
+      width=0.88\linewidth,
+      height=6.2cm,
       xlabel={Sequence Length $L$ (tokens)},
-      ylabel={Median Latency p50 (ms)},
+      ylabel={Median Latency p50 (ms, log scale)},
       xmode=log,
       log basis x=2,
       xtick={128,256,512,1024,2048},
       xticklabels={128,256,512,1024,2048},
-      ymin=0, ymax=175,
+      ymode=log,
+      log basis y=2,
+      ymin=4, ymax=384,
+      ytick={4,8,16,32,64,128,256},
+      yticklabels={4,8,16,32,64,128,256},
       grid=both,
-      grid style={dashed,gray!35},
+      grid style={dotted,black!55,line width=0.45pt},
       legend style={
         at={(0.5,1.04)},
         anchor=south,
         legend columns=2,
-        draw=gray!60,
+        draw=black!75,
+        line width=0.6pt,
         fill=white,
-        /tikz/every even column/.append style={column sep=0.5em}
+        /tikz/every even column/.append style={column sep=0.6em}
       },
       legend cell align={left},
       font=\small
     ]
-      \addplot[color=oiBlue, mark=*, solid, line width=1.35pt] coordinates {
-        (128, 18.28) (256, 18.35) (512, 21.77) (1024, 41.16) (2048, 83.96)
-      };
-      \addlegendentry{\texttt{mmBERT} PyTorch Eager (\texttt{bf16})}
-
-      \addplot[color=oiGreen, mark=triangle*, solid, line width=1.4pt] coordinates {
+      \addplot[color=oiNavy, mark=triangle*, solid, line width=1.45pt, mark size=2.6pt] coordinates {
         (128, 5.45) (256, 8.34) (512, 15.36) (1024, 30.33) (2048, 72.68)
       };
       \addlegendentry{\texttt{mmBERT} PyTorch Compiled (\texttt{bf16})}
 
-      \addplot[color=oiOrange, mark=square*, densely dashed, mark options={solid}, line width=1.2pt] coordinates {
-        (128, 11.61) (256, 14.26) (512, 23.57) (1024, 57.64) (2048, 157.03)
-      };
-      \addlegendentry{\texttt{mmBERT} ONNX Runtime CUDA (\texttt{fp16})}
-
-      \addplot[color=oiGray, mark=diamond*, densely dotted, mark options={solid}, line width=1.2pt] coordinates {
+      \addplot[color=oiGreen, mark=square*, densely dashed, mark options={solid,fill=white,draw=oiGreen,line width=1.1pt}, line width=1.3pt, mark size=2.3pt] coordinates {
         (128, 12.24) (256, 14.45) (512, 23.48) (1024, 56.69) (2048, 156.12)
       };
       \addlegendentry{\texttt{mmBERT} ONNX \texttt{IOBinding} (\texttt{fp16})}
+
+      \addplot[color=oiOrange, mark=*, dashdotted, mark options={solid}, line width=1.3pt, mark size=2.2pt] coordinates {
+        (128, 18.28) (256, 18.35) (512, 21.77) (1024, 41.16) (2048, 83.96)
+      };
+      \addlegendentry{\texttt{mmBERT} PyTorch Eager (\texttt{bf16})}
+
+      \addplot[color=oiGray, mark=diamond*, densely dotted, mark options={solid,fill=oiSkyFill,draw=black!85,line width=0.9pt}, line width=1.25pt, mark size=2.8pt] coordinates {
+        (128, 15.49) (256, 21.24) (512, 40.09) (1024, 105.29) (2048, 323.77)
+      };
+      \addlegendentry{\texttt{mmBERT} ONNX Runtime (\texttt{fp32})}
     \end{axis}
   \end{tikzpicture}
-  \caption{Latency comparison across sequence lengths on RTX~4070 Laptop (\texttt{sm89}). Graph compilation (\texttt{torch.compile} with \texttt{reduce-overhead}) eliminates kernel launch overhead, delivering sub-10\,ms execution for $L \le 256$ and outperforming ONNX Runtime across all sequence lengths.}
+  \caption{Log-log latency scaling across sequence lengths on RTX~4070 Laptop (\texttt{sm89}). Graph compilation (\texttt{torch.compile} with \texttt{reduce-overhead}) eliminates kernel launch overhead, delivering sub-10\,ms execution for $L \le 256$ and outperforming both eager PyTorch and ONNX Runtime across all sequence lengths.}
   \label{fig:crossover}
 \end{figure}
 
 Profiling reveals three operational insights:
 \begin{enumerate}
-  \item \textbf{PyTorch Graph Compilation Dominance:} Applying \texttt{torch.compile} with mode \texttt{reduce-overhead} eliminates Python dispatch and fuses point-wise operations, slashing $L=128$ latency from 18.28\,ms to \textbf{5.45\,ms} ($3.35\times$ speedup) and $L=256$ to \textbf{8.34\,ms} ($2.20\times$ speedup). Compiled PyTorch dominates standard ONNX Runtime across the entire sequence spectrum.
+  \item \textbf{PyTorch Graph Compilation Dominance:} Applying \texttt{torch.compile} with mode \texttt{reduce-overhead} eliminates Python dispatch and fuses point-wise operations, slashing $L=128$ latency from 18.28\,ms to \textbf{5.45\,ms} ($3.36\times$ speedup) and $L=256$ to \textbf{8.34\,ms} ($2.20\times$ speedup). Compiled PyTorch dominates standard ONNX Runtime across the entire sequence spectrum.
   \item \textbf{ONNX Half-Precision and IOBinding:} In ONNX Runtime, converting from \texttt{fp32} to \texttt{fp16} cuts latency by $1.83\times$ at $L=1024$ (105.29\,ms $\to$ 57.64\,ms) and $2.06\times$ at $L=2048$. Enabling zero-copy GPU \texttt{IOBinding} stabilizes memory bandwidth at high sequence lengths ($L \ge 1024$).
   \item \textbf{Numerical and Decision Parity:} Evaluating the held-out test split ($N=504$) across formats confirms tight numerical fidelity: ONNX \texttt{fp16} achieves \textbf{99.80\% route agreement} (503/504 identical top-1 routes) and \textbf{99.21\% action agreement} with eager PyTorch \texttt{bf16}, with negligible policy accuracy variance ($95.04\%$ vs.\ $95.24\%$).
 \end{enumerate}
@@ -411,7 +456,7 @@ Profiling reveals three operational insights:
 
 \paragraph{Ethical Considerations.} Failures in privacy gating carry severe real-world harms: leaking confidential records across network boundaries violates privacy mandates, whereas excessive false positives degrade usability. All synthetic entities in our benchmarks were artificially generated.
 
-\paragraph{Licensing and Reproducibility.} The complete codebase is licensed under \textbf{GNU AGPL-3.0-or-later}, and the benchmark dataset is under \textbf{CC BY-SA 4.0}. All results are fully reproducible via \texttt{scripts/evaluate\_\allowbreak public\_\allowbreak baselines.py}, \texttt{scripts/evaluate\_\allowbreak external\_\allowbreak real.py}, \texttt{scripts/evaluate\_\allowbreak ood\_\allowbreak stress.py}, and \texttt{scripts/benchmark\_\allowbreak inference.py}.
+\paragraph{Licensing and Reproducibility.} The complete codebase is licensed under \textbf{GNU AGPL-3.0-or-later}, and the benchmark dataset is under \textbf{CC BY-SA 4.0}. All results are fully reproducible via \texttt{scripts/evaluate\_\allowbreak public\_\allowbreak baselines.py}, \texttt{scripts/evaluate\_\allowbreak external\_\allowbreak real.py}, \texttt{scripts/evaluate\_\allowbreak ood\_\allowbreak stress.py}, \texttt{scripts/evaluate\_\allowbreak adversarial\_\allowbreak redteam.py}, and \texttt{scripts/benchmark\_\allowbreak inference.py}.
 
 % ============================================================================
 \section{Conclusion}

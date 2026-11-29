@@ -32,6 +32,10 @@ paper/*.blg
 paper/*.out
 paper/*.toc
 paper/*.synctex.gz
+submission/*.pdf
+submission/*.aux
+submission/*.out
+submission/*.synctex.gz
 
 # OS & editor
 .DS_Store
