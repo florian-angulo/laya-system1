@@ -19,8 +19,8 @@ ROOT = Path(__file__).resolve().parent.parent
 LOCAL_RULES_FILE = ROOT / ".boundary_local_rules.json"
 
 GENERIC_FORBIDDEN_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
-    ("windows_user_path", re.compile(r"[A-Za-z]:\\Users\\")),
-    ("unix_home_path", re.compile(r"/home/[a-z0-9._-]+/", re.IGNORECASE)),
+    ("windows_user_path", re.compile(r"[A-Za-z]:[\\/]+Users[\\/]+")),
+    ("unix_home_path", re.compile(r"(?:/home/|/Users/)[a-z0-9._-]+/", re.IGNORECASE)),
     ("file_uri", re.compile(r"file:///")),
     ("real_openai_key", re.compile(r"\bsk-proj-[A-Za-z0-9_-]{20,}\b")),
     ("real_github_pat", re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b")),

@@ -38,12 +38,16 @@ The router runs **exactly `1×` per new user turn** and **`0×` inside intra-tur
 laya-system1-paper/
 ├── LICENSE
 ├── DATA_LICENSE
+├── CITATION.cff
+├── CONTRIBUTING.md
 ├── pyproject.toml
+├── .github/workflows/
+│   └── ci.yml              # Automated lint, pytest, reproducibility & boundary CI
 ├── src/laya_system1/
 │   ├── __init__.py
-│   ├── policy.py          # Three-way decision policy & generic deterministic guards
-│   ├── calibration.py     # LBFGS temperature scaling & ECE / MCE / Brier / NLL metrics
-│   └── model.py           # Multi-task non-autoregressive encoder & ONNX export helper
+│   ├── policy.py           # Three-way decision policy & generic deterministic guards
+│   ├── calibration.py      # LBFGS temperature scaling & ECE / MCE / Brier / NLL metrics
+│   └── model.py            # Multi-task non-autoregressive encoder & ONNX export helper
 ├── scripts/
 │   ├── generate_synthetic_dataset.py   # Deterministic FR/EN group-disjoint generator
 │   ├── benchmark_inference.py          # ONNX Runtime CUDA vs PyTorch bf16 SDPA + LBFGS ECE
@@ -51,6 +55,7 @@ laya-system1-paper/
 │   └── check_public_boundary.py        # Public/private boundary & hygiene check
 ├── paper/
 │   ├── main.tex                        # Preprint LaTeX manuscript
+│   ├── paper.md                        # JOSS software companion manuscript
 │   └── references.bib                  # Verified BibTeX bibliography
 ├── results/
 │   ├── benchmark_cuda_sm89.json        # Shared-tensor PyTorch bf16 vs ONNX fp32/fp16 control
@@ -61,7 +66,8 @@ laya-system1-paper/
 │   ├── test.jsonl
 │   └── dataset_card.json
 └── tests/
-    └── test_dataset_and_calibration.py
+    ├── test_dataset_and_calibration.py
+    └── test_joss_metadata.py
 ```
 
 ---
@@ -104,3 +110,13 @@ uv run --extra benchmark python scripts/benchmark_inference.py \
   --warmup 30 --runs 100 \
   --output results/benchmark_cuda_sm89.json
 ```
+
+---
+
+## Contributing & Community Guidelines
+
+Contributions, bug reports, and reproducibility checks are welcome under our clean-room policy (100% synthetic data, zero private identifiers). See [CONTRIBUTING.md](CONTRIBUTING.md) for setup instructions and pre-submission checks.
+
+## Citation
+
+Machine-readable citation metadata is provided in [CITATION.cff](CITATION.cff), alongside the full technical manuscript ([paper/main.tex](paper/main.tex)) and JOSS software companion paper ([paper/paper.md](paper/paper.md)).

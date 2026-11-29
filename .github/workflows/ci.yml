@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Lint, Tests, Reproducibility & Boundary Guard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+
+      - name: Install core and dev dependencies
+        run: uv sync --extra dev
+
+      - name: Run Ruff linter
+        run: uv run --extra dev ruff check src scripts tests
+
+      - name: Verify deterministic synthetic dataset generation
+        run: |
+          uv run --extra dev python scripts/generate_synthetic_dataset.py
+          git diff --exit-code data/synthetic_fr_en
+
+      - name: Run pytest suite
+        run: uv run --extra dev pytest -q tests
+
+      - name: Run public-boundary hygiene check
+        run: uv run --extra dev python scripts/check_public_boundary.py

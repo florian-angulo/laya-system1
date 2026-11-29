@@ -82,7 +82,9 @@ Before citing numbers in a manuscript:
 
 - **Clock Stability:** Re-run `nvidia-smi` immediately after the benchmark and
   verify that GPU temperature stayed below thermal throttling (< 85 C) and that
-  `p95_ms / p50_ms` remains tight (typically `< 1.15` on CUDA).
+  `p95_ms / p50_ms` remains tight (`< 1.15` in compute-bound regimes at
+  `L >= 1024`, and typically `1.16–1.50` on short kernel-launch-bound sequences
+  at `L <= 512`).
 - **Numerical Parity:** Check `max_abs_diff_vs_torch` in the JSON report to
   confirm that the ONNX graph matches the PyTorch reference within `bf16`/`fp32`
   tolerance.

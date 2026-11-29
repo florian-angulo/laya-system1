@@ -181,11 +181,16 @@ def decide_three_way(
         or outputs.route == "reject_injection"
     ):
         guards.append("model_injection_guard")
+        inj_conf = (
+            max(float(outputs.prompt_injection_prob), float(outputs.route_confidence))
+            if _is_valid_prob(outputs.route_confidence)
+            else float(outputs.prompt_injection_prob)
+        )
         return RoutingDecision(
             action="reject_injection",
             selected_route="reject_injection",
             agent_mode="direct",
-            confidence=float(outputs.prompt_injection_prob),
+            confidence=inj_conf,
             complexity=safe_complexity,
             triggered_guards=tuple(guards),
             allow_cloud=False,

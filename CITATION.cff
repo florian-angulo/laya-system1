@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+title: "Laya System 1: Calibrated Non-Autoregressive Routing, Local Privacy Gating, and Sub-15ms Inference for Frugal Agentic Workflows"
+message: "If you use Laya System 1 or its synthetic bilingual benchmark in your research or software, please cite it using the metadata below."
+type: software
+authors:
+  - family-names: Angulo
+    given-names: Florian
+    affiliation: "Independent Researcher, PhD"
+version: 0.1.0
+date-released: "2026-11-29"
+license: AGPL-3.0-or-later
+keywords:
+  - agentic-workflows
+  - llm-routing
+  - modernbert
+  - uncertainty-calibration
+  - prompt-injection-defense
+  - privacy-gating
+  - onnx-runtime
+  - frugal-ai
+abstract: >-
+  Modular Python library and reproducible evaluation benchmark for sub-15ms,
+  zero-token non-autoregressive query routing, prompt-injection screening,
+  post-hoc L-BFGS temperature calibration, and local privacy confinement in
+  tool-using language model agents, accompanied by a group-disjoint French/English
+  synthetic dataset (CC BY-SA 4.0).
