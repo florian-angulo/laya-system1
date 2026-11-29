@@ -5,7 +5,7 @@ type: software
 authors:
   - family-names: Angulo
     given-names: Florian
-    affiliation: "Independent Researcher, PhD"
+    affiliation: "Independent Researcher"
 version: 0.1.0
 date-released: "2026-11-29"
 license: AGPL-3.0-or-later

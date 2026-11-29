@@ -2,7 +2,7 @@
 
 **Calibrated Non-Autoregressive Routing, Privacy Gating, and Sub-15ms Inference for Frugal Agentic Workflows**
 
-- **Author:** Florian Angulo (Independent Researcher, PhD)
+- **Author:** Florian Angulo (Independent Researcher)
 - **Code & Benchmark License:** `GNU AGPL-3.0-or-later` (see [LICENSE](LICENSE))
 - **Synthetic Dataset License:** `CC BY-SA 4.0` (see [DATA_LICENSE](DATA_LICENSE))
 
