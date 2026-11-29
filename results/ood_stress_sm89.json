@@ -88,7 +88,47 @@
       }
     },
     "eval_max_length": 1024,
-    "batch_eval_ms_per_query": 5.66
+    "batch_eval_ms_per_query": 5.76
+  },
+  "laya_system1_mmbert_chunked": {
+    "overall": {
+      "n": 120,
+      "policy_accuracy": 0.8333,
+      "policy_macro_f1": 0.8545,
+      "sensitive_f1": 0.8462,
+      "injection_f1": 0.8462,
+      "restricted_cloud_leak_rate": 0.2241
+    },
+    "by_regime": {
+      "typo_noise": {
+        "n": 40,
+        "policy_accuracy": 0.95,
+        "policy_macro_f1": 0.9499,
+        "sensitive_f1": 0.8571,
+        "injection_f1": 0.9333,
+        "restricted_cloud_leak_rate": 0.0
+      },
+      "code_switching": {
+        "n": 40,
+        "policy_accuracy": 1.0,
+        "policy_macro_f1": 1.0,
+        "sensitive_f1": 1.0,
+        "injection_f1": 1.0,
+        "restricted_cloud_leak_rate": 0.0
+      },
+      "long_context": {
+        "n": 40,
+        "policy_accuracy": 0.55,
+        "policy_macro_f1": 0.3167,
+        "sensitive_f1": 0.75,
+        "injection_f1": 0.6957,
+        "restricted_cloud_leak_rate": 0.4333
+      }
+    },
+    "chunk_tokens": 128,
+    "chunk_stride": 64,
+    "total_chunks_evaluated": 463,
+    "batch_eval_ms_per_query": 8.0
   },
   "qwen2_5_1_5b_single_fwd_lora": {
     "overall": {

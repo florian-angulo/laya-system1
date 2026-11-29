@@ -13,6 +13,7 @@ from laya_system1.policy import (
     PolicyConfig,
     RouterOutputs,
     RoutingDecision,
+    aggregate_chunk_outputs,
     decide_three_way,
     detect_generic_sensitive_patterns,
 )
@@ -25,6 +26,7 @@ __all__ = [
     "RouterOutputs",
     "RoutingDecision",
     "TemperatureScaler",
+    "aggregate_chunk_outputs",
     "compute_calibration_metrics",
     "decide_three_way",
     "detect_generic_sensitive_patterns",

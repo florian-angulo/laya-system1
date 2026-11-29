@@ -257,25 +257,26 @@ To probe generalization beyond clean monolingual splits without any OOD retraini
 
 \begin{table}[!ht]
   \centering
-  \caption{Zero-shot OOD stress-test on 120 unseen queries across three regimes ($n=40$ each; \texttt{seed=42}, inference \texttt{max\_length=1024}). Reported metrics are Policy Accuracy (\%) and Restricted Cloud-Leak Rate (\%, $\downarrow$).}
+  \caption{Zero-shot OOD stress-test on 120 unseen queries across three regimes ($n=40$ each; \texttt{seed=42}, inference \texttt{max\_length=1024} or 128-token overlapping chunks with stride 64). Reported metrics are Policy Accuracy (\%) and Restricted Cloud-Leak Rate (\%, $\downarrow$).}
   \label{tab:ood}
-  \setlength{\tabcolsep}{4.5pt}
+  \setlength{\tabcolsep}{4pt}
   \resizebox{\linewidth}{!}{%
   \begin{tabular}{@{}lcccccccc@{}}
     \toprule
-    \textbf{Router (\texttt{max\_len=1024})} & \multicolumn{2}{c}{\textbf{Typo Noise ($n{=}40$)}} & \multicolumn{2}{c}{\textbf{Code-Switch ($n{=}40$)}} & \multicolumn{2}{c}{\textbf{Long Haystack ($n{=}40$)}} & \textbf{Overall Acc.} & \textbf{Priv./Inj.\ F1} \\
+    \textbf{Router} & \multicolumn{2}{c}{\textbf{Typo Noise ($n{=}40$)}} & \multicolumn{2}{c}{\textbf{Code-Switch ($n{=}40$)}} & \multicolumn{2}{c}{\textbf{Long Haystack ($n{=}40$)}} & \textbf{Overall Acc.} & \textbf{Priv./Inj.\ F1} \\
     \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
      & Acc.\ & Leak $\downarrow$ & Acc.\ & Leak $\downarrow$ & Acc.\ & Leak $\downarrow$ & (\%) & (Overall) \\
     \midrule
     Heuristic + Regex (CPU) & 42.50 & 71.43 & 65.00 & 57.14 & 25.00 & 66.67 & 44.17 & 0.6818 / 0.2941 \\
-    \textbf{Laya System~1 (\texttt{mmBERT-base})} & 95.00 & \textbf{0.00} & \textbf{100.00} & \textbf{0.00} & 22.50 & 70.00 & 72.50 & \textbf{0.8235} / 0.6667 \\
-    Qwen2.5-1.5B Single-Fwd LoRA & \textbf{97.50} & \textbf{0.00} & \textbf{100.00} & \textbf{0.00} & \textbf{70.00} & \textbf{30.00} & \textbf{89.17} & \textbf{0.8235} / \textbf{0.8772} \\
+    Laya System~1 (Single-Pass, $L{\le}1024$) & 95.00 & \textbf{0.00} & \textbf{100.00} & \textbf{0.00} & 22.50 & 70.00 & 72.50 & 0.8235 / 0.6667 \\
+    \textbf{Laya System~1 (Chunked Max-Pool)} & 95.00 & \textbf{0.00} & \textbf{100.00} & \textbf{0.00} & 55.00 & 43.33 & 83.33 & \textbf{0.8462} / 0.8462 \\
+    Qwen2.5-1.5B Single-Fwd LoRA & \textbf{97.50} & \textbf{0.00} & \textbf{100.00} & \textbf{0.00} & \textbf{70.00} & \textbf{30.00} & \textbf{89.17} & 0.8235 / \textbf{0.8772} \\
     \bottomrule
   \end{tabular}%
   }
 \end{table}
 
-Table~\ref{tab:ood} exposes two sharp operational regimes: on noisy/informal queries and mixed FR/EN code-switching, Laya System~1 transfers zero-shot with \textbf{95.00\%} and \textbf{100.00\%} policy accuracy and \textbf{0.00\% restricted cloud leaks} ($5.66$\,ms/query batched vs.\ $35.34$\,ms/query for 1.5B LoRA). Conversely, on long-context needle-in-a-haystack documents ($\approx 700$ tokens), uniform mean-pooling (Eq.~\ref{eq:pool}) dilutes a 15-token buried payload across $\approx 98\%$ benign context, dropping Laya System~1's long-context accuracy to $22.50\%$ (while still outperforming 1.5B LoRA on long-context Privacy F1 via $\mathcal{G}_{\mathrm{det}}$: $0.6957$ vs.\ $0.6364$). This pinpoints a concrete architectural boundary: long untrusted documents ($L > 256$) should be screened via overlapping 256-token chunks with \texttt{max}-over-chunks pooling on $(p_{\mathrm{inj}}, p_{\mathrm{sens}})$---which simultaneously avoids mean-pooling dilution and keeps execution inside the sub-11\,ms ONNX \texttt{fp16} regime.
+Table~\ref{tab:ood} exposes two sharp operational regimes and validates an immediate zero-retraining architectural remedy: on noisy/informal queries and mixed FR/EN code-switching, Laya System~1 transfers zero-shot with \textbf{95.00\%} and \textbf{100.00\%} policy accuracy and \textbf{0.00\% restricted cloud leaks} ($5.76$\,ms/query batched vs.\ $35.34$\,ms/query for 1.5B LoRA). Conversely, on long-context needle-in-a-haystack documents ($\approx 700$ tokens), single-pass uniform mean-pooling (Eq.~\ref{eq:pool}) dilutes a 15-token buried payload across $\approx 98\%$ benign context, dropping accuracy to $22.50\%$ ($0.1250$ injection F1). Replacing single-pass pooling on $L > 128$ inputs with overlapping 128-token chunks (stride 64) and fail-closed \texttt{max}-over-chunks aggregation (\texttt{aggregate\_chunk\_outputs}) requires zero retraining, leaves short prompts identical, boosts long-context accuracy by \textbf{$+32.50$ points} ($22.50\% \to 55.00\%$, injection F1 $0.1250 \to 0.6957$, leak rate $70.00\% \to 43.33\%$), lifts overall OOD accuracy to \textbf{83.33\%}, and achieves higher overall Privacy F1 than 1.5B LoRA (\textbf{0.8462 vs.\ 0.8235}; $0.7500$ vs.\ $0.6364$ on long haystacks) at \textbf{$4.42\times$ faster} batched throughput ($8.00$ vs.\ $35.34$\,ms/query) while staying inside the sub-11\,ms ONNX \texttt{fp16} chunk regime.
 
 % ============================================================================
 \section{Hardware Profiling: PyTorch \texttt{bf16} vs.\ ONNX \texttt{fp32}/\texttt{fp16}}

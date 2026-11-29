@@ -29,6 +29,7 @@ from laya_system1.policy import (
     ROUTES,
     PolicyConfig,
     RouterOutputs,
+    aggregate_chunk_outputs,
     decide_three_way,
 )
 
@@ -589,11 +590,73 @@ def _run_mmbert_ood(
     res["eval_max_length"] = eval_max_len
     res["batch_eval_ms_per_query"] = round(elapsed_ms / len(ood_rows), 2)
 
+    # Chunked sliding-window max-over-chunks pooling (chunk=128 tokens, stride=64)
+    chunk_size = 128
+    chunk_stride = 64
+    chunk_texts: list[str] = []
+    chunk_slices: list[tuple[int, int]] = []
+    for row in ood_rows:
+        ids = tokenizer.encode(row["text"], add_special_tokens=False)
+        if len(ids) <= chunk_size:
+            start_idx = len(chunk_texts)
+            chunk_texts.append(row["text"])
+            chunk_slices.append((start_idx, start_idx + 1))
+        else:
+            start_idx = len(chunk_texts)
+            pos = 0
+            while pos < len(ids):
+                window_ids = ids[pos : pos + chunk_size]
+                chunk_texts.append(tokenizer.decode(window_ids, skip_special_tokens=True))
+                if pos + chunk_size >= len(ids):
+                    break
+                pos += chunk_stride
+            chunk_slices.append((start_idx, len(chunk_texts)))
+
+    t_c0 = time.perf_counter()
+    chunk_rows_in = [{"text": t} for t in chunk_texts]
+    c_r, c_m, c_c, c_s, c_i = _predict(chunk_rows_in, max_len=chunk_size + 8)
+    chunk_elapsed_ms = (time.perf_counter() - t_c0) * 1000.0
+
+    c_r_probs = softmax(t_route.transform(c_r))
+    c_s_probs = softmax(t_sens.transform(np.stack([np.zeros_like(c_s), c_s], axis=1)))[:, 1]
+    c_i_probs = softmax(t_inj.transform(np.stack([np.zeros_like(c_i), c_i], axis=1)))[:, 1]
+
+    c_pred_routes: list[str] = []
+    c_pred_sens: list[int] = []
+    c_pred_inj: list[int] = []
+    for k, row in enumerate(ood_rows):
+        lo, hi = chunk_slices[k]
+        per_chunk: list[RouterOutputs] = []
+        for ci in range(lo, hi):
+            ri = int(np.argmax(c_r_probs[ci]))
+            mi = int(np.argmax(c_m[ci]))
+            per_chunk.append(
+                RouterOutputs(
+                    route=ROUTES[ri],
+                    route_confidence=float(c_r_probs[ci, ri]),
+                    agent_mode=AGENT_MODES[mi],
+                    complexity=float(c_c[ci]),
+                    is_sensitive_prob=float(c_s_probs[ci]),
+                    prompt_injection_prob=float(c_i_probs[ci]),
+                )
+            )
+        agg_out = aggregate_chunk_outputs(per_chunk)
+        dec = decide_three_way(row["text"], agg_out, cfg)
+        c_pred_routes.append(dec.selected_route)
+        c_pred_sens.append(1 if dec.action == "block_cloud" else 0)
+        c_pred_inj.append(1 if dec.action == "reject_injection" else 0)
+
+    chunk_res = _eval_ood_by_regime(ood_rows, c_pred_routes, c_pred_sens, c_pred_inj)
+    chunk_res["chunk_tokens"] = chunk_size
+    chunk_res["chunk_stride"] = chunk_stride
+    chunk_res["total_chunks_evaluated"] = len(chunk_texts)
+    chunk_res["batch_eval_ms_per_query"] = round(chunk_elapsed_ms / len(ood_rows), 2)
+
     model = None
     gc.collect()
     if device == "cuda":
         torch.cuda.empty_cache()
-    return res
+    return {"single_pass": res, "chunked_max_pool": chunk_res}
 
 
 def _run_lora_sf_ood(
@@ -785,6 +848,7 @@ def main() -> None:
     parser.add_argument("--dataset-dir", type=Path, default=ROOT_DIR / "data" / "synthetic_fr_en")
     parser.add_argument("--encoder-dir", type=Path, required=True)
     parser.add_argument("--llm-baseline", type=str, required=True)
+    parser.add_argument("--reuse-llm-from", type=Path, default=None)
     parser.add_argument("--device", choices=["cuda", "cpu"], default="cuda")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", type=Path, default=ROOT_DIR / "results" / "ood_stress_sm89.json")
@@ -802,11 +866,16 @@ def main() -> None:
     print("1/3 Evaluating Heuristic + Regex on OOD stress suite (120 queries)...")
     heur = _eval_heuristic_ood(ood_rows)
 
-    print("2/3 Evaluating Laya System 1 (mmBERT-base, max_length=1024) on OOD stress suite...")
-    mmbert = _run_mmbert_ood(args.encoder_dir, train_rows, cal_rows, ood_rows, device=args.device, seed=args.seed)
+    print("2/3 Evaluating Laya System 1 (single-pass + chunked max-pool) on OOD stress suite...")
+    mmbert_both = _run_mmbert_ood(args.encoder_dir, train_rows, cal_rows, ood_rows, device=args.device, seed=args.seed)
 
-    print("3/3 Evaluating Qwen2.5-1.5B Single-Forward LoRA (max_length=1024) on OOD stress suite...")
-    lora_sf = _run_lora_sf_ood(args.llm_baseline, train_rows, cal_rows, ood_rows, device=args.device, seed=args.seed)
+    if args.reuse_llm_from is not None and args.reuse_llm_from.is_file():
+        print("3/3 Reusing cached Qwen2.5-1.5B Single-Forward LoRA OOD results from", args.reuse_llm_from)
+        prior = json.loads(args.reuse_llm_from.read_text(encoding="utf-8"))
+        lora_sf = prior["qwen2_5_1_5b_single_fwd_lora"]
+    else:
+        print("3/3 Evaluating Qwen2.5-1.5B Single-Forward LoRA (max_length=1024) on OOD stress suite...")
+        lora_sf = _run_lora_sf_ood(args.llm_baseline, train_rows, cal_rows, ood_rows, device=args.device, seed=args.seed)
 
     report = {
         "environment": {
@@ -825,7 +894,8 @@ def main() -> None:
             "seed": args.seed,
         },
         "heuristic_regex": heur,
-        "laya_system1_mmbert": mmbert,
+        "laya_system1_mmbert": mmbert_both["single_pass"],
+        "laya_system1_mmbert_chunked": mmbert_both["chunked_max_pool"],
         "qwen2_5_1_5b_single_fwd_lora": lora_sf,
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)

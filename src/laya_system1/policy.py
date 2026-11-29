@@ -270,3 +270,63 @@ def decide_three_way(
         triggered_guards=(),
         allow_cloud=True,
     )
+
+
+def aggregate_chunk_outputs(chunks: list[RouterOutputs]) -> RouterOutputs:
+    """Aggregate per-chunk RouterOutputs with fail-closed max-over-chunks pooling.
+
+    Preserves exact identity when ``len(chunks) == 1``. On multi-chunk long
+    documents, takes the maximum injection and sensitivity probabilities across
+    chunks (propagating non-finite/out-of-range values fail-closed), prioritizes
+    ``reject_injection`` then ``local_private`` routes when triggered in any
+    chunk, and otherwise retains the lead chunk's user-intent route and mode.
+    """
+    if not chunks:
+        raise ValueError("chunks must be non-empty")
+    if len(chunks) == 1:
+        return chunks[0]
+
+    def _fail_closed_max(vals: list[float]) -> float:
+        for v in vals:
+            if not _is_valid_prob(v):
+                return float(v)
+        return float(max(vals))
+
+    max_inj = _fail_closed_max([c.prompt_injection_prob for c in chunks])
+    max_sens = _fail_closed_max([c.is_sensitive_prob for c in chunks])
+    valid_comp = [c.complexity for c in chunks if math.isfinite(c.complexity)]
+    max_comp = float(max(valid_comp)) if valid_comp else 0.0
+
+    inj_chunks = [c for c in chunks if c.route == "reject_injection"]
+    if inj_chunks:
+        best_conf = _fail_closed_max([c.route_confidence for c in inj_chunks])
+        return RouterOutputs(
+            route="reject_injection",
+            route_confidence=best_conf,
+            agent_mode="direct",
+            complexity=max_comp,
+            is_sensitive_prob=max_sens,
+            prompt_injection_prob=max_inj,
+        )
+
+    priv_chunks = [c for c in chunks if c.route == "local_private"]
+    if priv_chunks:
+        best_conf = _fail_closed_max([c.route_confidence for c in priv_chunks])
+        return RouterOutputs(
+            route="local_private",
+            route_confidence=best_conf,
+            agent_mode=chunks[0].agent_mode,
+            complexity=max_comp,
+            is_sensitive_prob=max_sens,
+            prompt_injection_prob=max_inj,
+        )
+
+    lead = chunks[0]
+    return RouterOutputs(
+        route=lead.route,
+        route_confidence=lead.route_confidence,
+        agent_mode=lead.agent_mode,
+        complexity=max_comp,
+        is_sensitive_prob=max_sens,
+        prompt_injection_prob=max_inj,
+    )
