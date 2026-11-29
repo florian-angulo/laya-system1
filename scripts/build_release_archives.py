@@ -116,6 +116,7 @@ def build_archives(tectonic_bin: str | None = None, verify_standalone: bool = Tr
     arxiv_members: list[tuple[str, bytes]] = [
         ("main.tex", main_tex),
         ("main.bbl", main_bbl),
+        ("references.bib", (ROOT / "paper" / "references.bib").read_bytes().replace(b"\r\n", b"\n")),
         ("LICENSE", (ROOT / "LICENSE").read_bytes().replace(b"\r\n", b"\n")),
     ]
     _check_archive_hygiene("laya-system1-arxiv.tar.gz", arxiv_members)
@@ -127,7 +128,7 @@ def build_archives(tectonic_bin: str | None = None, verify_standalone: bool = Tr
             vdir = Path(vtmp)
             with tarfile.open(arxiv_tar, mode="r:gz") as tf:
                 tf.extractall(vdir, filter="data")
-            # Compile strictly from unpacked archive (no references.bib present!)
+            # Compile strictly from unpacked archive
             vres = subprocess.run(
                 [tec, "-X", "compile", "main.tex"],
                 cwd=str(vdir),
@@ -140,6 +141,8 @@ def build_archives(tectonic_bin: str | None = None, verify_standalone: bool = Tr
                 raise RuntimeError(f"Standalone arXiv archive compilation failed:\n{combined}")
             if "Overfull \\hbox" in combined or "Underfull \\hbox" in combined:
                 raise RuntimeError(f"Standalone arXiv build emitted box warnings:\n{combined}")
+            if "Empty thebibliography" in combined or "undefined" in combined:
+                raise RuntimeError(f"Standalone arXiv build emitted citation warnings:\n{combined}")
             if not (vdir / "main.pdf").is_file():
                 raise RuntimeError("Standalone arXiv archive did not produce main.pdf")
 

@@ -53,6 +53,8 @@ laya-system1-paper/
 │   ├── synthetic_families_v2.py        # 384 v2 semantic expansion families (504 families total)
 │   ├── benchmark_inference.py          # ONNX Runtime CUDA vs PyTorch bf16 SDPA + LBFGS ECE
 │   ├── evaluate_public_baselines.py    # Multi-seed ablation & heuristic/LLM/encoder evaluation
+│   ├── evaluate_external_real.py       # Zero-shot transfer on NotInject & InjecAgent benchmarks
+│   ├── _router_eval_shared.py          # Shared policy & chunked max-score evaluation utilities
 │   ├── evaluate_ood_stress.py          # Zero-shot OOD stress-test (typos, code-switch, long docs)
 │   ├── build_release_archives.py       # Clean-room arXiv & JOSS tarball bundler (dist/)
 │   └── check_public_boundary.py        # Public/private boundary & hygiene check
@@ -63,6 +65,7 @@ laya-system1-paper/
 ├── results/
 │   ├── benchmark_cuda_sm89.json        # Shared-tensor PyTorch bf16 vs ONNX fp32/fp16 control
 │   ├── public_evaluation_sm89.json     # Multi-seed + LoRA 1.5B + ONNX fp32/fp16 evaluation
+│   ├── external_real_sm89.json         # Zero-shot transfer on NotInject & InjecAgent
 │   └── ood_stress_sm89.json            # Zero-shot OOD stress-test (120 unseen queries)
 ├── data/synthetic_fr_en/
 │   ├── train.jsonl
@@ -71,6 +74,7 @@ laya-system1-paper/
 │   └── dataset_card.json
 └── tests/
     ├── test_dataset_and_calibration.py
+    ├── test_external_real.py
     ├── test_joss_metadata.py
     └── test_ood_stress.py
 ```

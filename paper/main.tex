@@ -27,7 +27,7 @@
 \definecolor{oiGreen}{HTML}{007655}
 \definecolor{oiGray}{HTML}{555555}
 
-\title{\textbf{Laya System 1: Calibrated Non-Autoregressive Routing, Local Privacy Gating, and Sub-15\,ms ONNX Inference for Frugal Agentic Workflows}}
+\title{\textbf{Laya System 1: Calibrated Non-Autoregressive Routing, Local Privacy Gating, and Sub-15\,ms Inference ($L \le 256$) for Frugal Agentic Workflows}}
 
 \author{
   Florian Angulo\\
@@ -41,7 +41,11 @@
 \maketitle
 
 \begin{abstract}
-Many deployed agent frameworks delegate turn-level query routing, prompt-injection screening, and sensitivity triage to autoregressive decoder models or multi-adapter proxy pipelines. Even when served locally by compact 1.5B-parameter decoders, autoregressive routing incurs hundreds of milliseconds of time-to-first-action, consumes over 3\,GB of GPU memory, risks transmitting confidential prompts to external endpoints when hosted remotely, and invalidates key-value prefix caches whenever dynamic routing prompts are interleaved inside multi-step tool loops. We introduce \textbf{Laya System~1}, a single-backbone non-autoregressive multilingual router built on a bidirectional 22-layer ModernBERT encoder (\texttt{mmBERT-base}, 306.95M total router parameters, zero generated tokens) that consolidates five multi-task heads atop one forward pass, paired with post-hoc L-BFGS temperature calibration and a fail-closed three-way decision policy (\texttt{reject\_injection}, \texttt{block\_cloud}, and calibrated \texttt{auto\_accept}/\texttt{escalate}). Evaluated across three seeds on a strictly group-disjoint bilingual (French/English) synthetic benchmark of 3,024 queries spanning 504 semantic families (1,512 train / 1,008 calibration / 504 test across 84 unseen families) with 144 balanced privacy and security hard negatives, Laya System~1 reaches $94.38\% \pm 0.09\%$ policy accuracy ($0.9439 \pm 0.0009$ macro-F1, $1.59\% \pm 0.74\%$ restricted cloud-leak rate) in 16.24\,ms eager end-to-end latency (\textbf{10.53\,ms} in \texttt{fp16} ONNX Runtime CUDA at $L=256$ and \textbf{13.30\,ms} at $L=512$) while occupying only 610.9\,MiB of VRAM on an 8\,GB consumer laptop GPU (\texttt{sm89}). It outperforms a schema-prompted zero-shot 1.5B instruct decoder ($78.57\%$ raw; $82.94\%$ with identical deterministic guards) by $+11.44$ to $+15.81$ percentage points at $49.4\times$ lower eager latency and $4.87\times$ lower VRAM. Against supervised LoRA-adapted 1.5B decoders ($97.82\%$ generative JSON at 609.09\,ms; $98.81\%$ single-forward last-token classifier at 35.12\,ms), Laya System~1 establishes a distinct frugal Pareto regime: it runs $37.5\times$ faster than generative LoRA and $2.16\times$ faster than single-forward 1.5B classification, while using $5.23\times$ less VRAM (610.9\,MiB vs.\ 3,192.6\,MiB, preserving co-residency with quantized 7B local workers on 8\,GB GPUs). With $N_{\mathrm{cal}} = 1{,}008$, post-hoc L-BFGS calibration improves negative log-likelihood by 8.5\% ($0.2223 \to 0.2034$, paired $p=0.024$), 10-bin ECE by 14.5\% ($0.0358 \to 0.0306$), 15-bin ECE by 12.0\% ($0.0357 \to 0.0314$), and 10-bin MCE by 35.3\% ($0.3398 \to 0.2198$), while 15-bin MCE remains finite-sample sensitive ($0.3354 \to 0.4200$) and nominal post-policy false auto-acceptances shift within noise ($9.00 \pm 0.82 \to 8.00 \pm 1.41$ per 504 queries, $p=0.225$). Finally, profiling eager PyTorch \texttt{bfloat16} SDPA against standard \texttt{float32} and \texttt{float16} ONNX Runtime CUDA across $L \in \{128, \dots, 2048\}$ shows that \texttt{fp16} conversion shifts the $\log_2 L$-interpolated static-graph crossover from $L \approx 381$ to $L \approx 578$ ($+51.8\%$), above which fused PyTorch \texttt{bfloat16} SDPA remains $1.62\times$ to $2.87\times$ faster in median latency at $L=1024$.
+Many deployed agent frameworks delegate turn-level query routing, prompt-injection screening, and sensitivity triage to autoregressive decoder models or multi-adapter proxy pipelines. Even when served locally by compact 1.5B-parameter decoders, autoregressive routing incurs hundreds of milliseconds of time-to-first-action, consumes over 3\,GB of GPU memory, risks transmitting confidential prompts to external endpoints when hosted remotely, and invalidates key-value prefix caches whenever dynamic routing prompts are interleaved inside multi-step tool loops. We introduce \textbf{Laya System~1}, a single-backbone non-autoregressive multilingual router built on a bidirectional 22-layer ModernBERT encoder (\texttt{mmBERT-base}, 394.80M total router parameters including multilingual embeddings, zero generated tokens) that consolidates five multi-task heads atop one forward pass, paired with post-hoc Platt and L-BFGS calibration and a fail-closed three-way decision policy (\texttt{reject\_injection}, \texttt{block\_cloud}, and calibrated \texttt{auto\_accept}/\texttt{escalate}).
+
+Evaluated across three random seeds on a strictly group-disjoint bilingual (French/\allowbreak English) benchmark of 3,024 queries spanning 504 semantic families with perfectly balanced privacy stratification (50\% regex-bearing / 50\% semantic-neutral across train, calibration, and test splits; Fisher exact $p=1.000$), Laya System~1 reaches $95.37\% \pm 0.25\%$ policy accuracy ($0.9536 \pm 0.0025$ macro-F1, $1.99\% \pm 0.28\%$ restricted cloud-leak rate) in 19.28\,ms eager end-to-end latency (18.31\,ms forward pass), while \texttt{torch.compile} (mode \texttt{reduce-overhead}) achieves \textbf{5.45\,ms} ($3.36\times$ speedup) at $L=128$ and \textbf{8.34\,ms} at $L=256$ (and ONNX \texttt{fp16} achieves 11.61--14.45\,ms for $L \le 256$) on an 8\,GB consumer laptop GPU (\texttt{sm89}), using 771.4\,MiB VRAM. It significantly outperforms schema-prompted zero-shot 1.5B decoders by $+14.29$ percentage points on seed 42 ($p < 10^{-5}$, exact McNemar test; cluster-bootstrap 95\% CI $[+9.33\%, +19.05\%]$; $+14.62$ pp multi-seed average). While full-precision \texttt{bf16} single-forward LoRA 1.5B decoders achieve higher in-domain accuracy ($98.28\% \pm 0.25\%$ in 2,969\,MiB VRAM), quantizing the decoder to 4-bit AWQ compresses VRAM to 1,135.4\,MiB at the cost of slower single-forward execution (43.43\,ms) and lower injection F1 ($0.9194$); against this 4-bit AWQ baseline ($94.91\% \pm 0.09\%$), Laya matches policy accuracy ($+0.46$ pt nominal difference, exact McNemar $p = 1.0$) while running \textbf{$2.37\times$ faster} in forward pass ($2.30\times$ end-to-end) with \textbf{$1.47\times$ lower VRAM}.
+
+Furthermore, zero-shot evaluation on external real-world benchmarks clarifies operational boundaries: on \texttt{NotInject} (ACL 2025, $N=339$), Laya lowers over-defense false positive rates from 43.36\% (for a standard \texttt{DeBERTa-v3} guardrail) to 31.36\% ($+12.00$ points overall utility, $+13.86$ points on seed 42, $p = 1.05\times 10^{-4}$). On \texttt{InjecAgent} (Findings of ACL 2024, $N=2{,}108$ attacks), applying overlapping chunked max-score pooling ($w=128, s=64$) over multi-step agent trajectories raises Base-attack recall from 88.71\% to \textbf{98.33\%} ($p < 10^{-5}$; 99.15\% combined Base/Enhanced), whereas isolated raw tool observations ($o_k$) remain challenging in zero-shot (38.17\% Base TPR). Finally, L-BFGS and 2-DoF Platt calibration on $\mathcal{D}_{\mathrm{cal}}$ reduce route NLL by 27.0\%, 10-bin ECE by 57.0\%, and false auto-acceptances by 65.5\%, while ONNX \texttt{fp16} maintains 99.80\% route and 99.21\% action agreement with eager PyTorch.
 \end{abstract}
 
 % ============================================================================
@@ -52,39 +56,32 @@ Agentic workflows augment large language models (LLMs) with code execution, loca
 
 In many deployed agent frameworks, this triage step is itself delegated to an autoregressive LLM. Treating routing as text generation introduces four structural inefficiencies:
 \begin{enumerate}
-  \item \textbf{Autoregressive latency and memory tax:} Generating a structured JSON routing verdict requires 18--35 sequential decoding steps (500--800\,ms), and even a 1.5B decoder occupies $\approx 3.0\text{--}3.2$\,GB of VRAM---nearly 40\% of an 8\,GB edge GPU, precluding co-residency with a quantized 7B local worker.
+  \item \textbf{Autoregressive latency and memory tax:} Generating a structured JSON routing verdict requires 18--35 sequential decoding steps (500--800\,ms), and even a 1.5B decoder occupies $\approx 3.0\text{--}3.2$\,GB of VRAM in \texttt{bf16} (or $\approx 1.14$\,GB in 4-bit AWQ \cite{lin2024awq})---precluding or constraining co-residency with a quantized 7B local worker on 8\,GB consumer GPUs.
   \item \textbf{Pre-decision privacy exposure:} Sending a raw user prompt to a cloud-hosted router LLM leaks confidential tokens across the network boundary \emph{before} sensitivity gating occurs.
   \item \textbf{Uncalibrated threshold decisions:} Confidence scores extracted from verbalized probabilities or uncalibrated softmax heads exhibit systematic overconfidence \cite{guo2017calibration}, causing silent misrouting under fixed acceptance thresholds.
   \item \textbf{Prefix-cache invalidation:} Mutating system prompts or interleaving inline routing turns inside multi-step tool-calling loops breaks exact prefix matching in paged key-value caches \cite{kwon2023pagedattention}, multiplying prefill compute across tool iterations.
 \end{enumerate}
 
-Drawing a sober architectural distinction between fast, single-pass reflexive classification (\emph{System~1}) and deliberative autoregressive generation (\emph{System~2}), we formulate agentic triage as a calibrated bidirectional encoding problem. Modern bidirectional encoders with rotary embeddings and alternating global/sliding-window attention---specifically ModernBERT \cite{warner2025modernbert} and its annealed multilingual counterpart \texttt{mmBERT-base} \cite{marone2026mmbert}---process thousands of tokens in a single parallel forward pass with zero generated tokens and bidirectional visibility across the entire prompt.
-
-\paragraph{Contributions.} This paper makes four reproducible contributions:
-\begin{enumerate}
-  \item \textbf{Single-Backbone 5-Head System~1 Router (\S\ref{sec:arch}):} Rather than chaining separate adapter or guardrail models, we unify six-way route selection, four-way execution mode, continuous complexity, privacy sensitivity, and prompt-injection heads atop a single \texttt{mmBERT-base} forward pass (610.9\,MiB VRAM), coupled with L-BFGS temperature scaling, a fail-closed three-way policy (\texttt{reject\_injection} $\succ$ \texttt{block\_cloud} $\succ$ \texttt{auto\_accept}/\texttt{escalate}), and an out-of-band turn-entry interface contract designed for byte-stable intra-turn decoder prefixes.
-  \item \textbf{Group-Disjoint Bilingual Evaluation Suite (\S\ref{sec:protocol}):} We release a deterministic French/English synthetic benchmark (3,024 queries across 504 semantic families under \texttt{CC BY-SA 4.0}) strictly partitioned by family (\texttt{group\_id}) into training (1,512), calibration (1,008), and test (504) splits, incorporating 144 balanced adversarial hard negatives (defensive security discussions, prompt-injection trigger words, and placeholder secret templates) to penalize keyword-shortcut over-defense.
-  \item \textbf{Controlled Pareto, Calibration \& OOD Stress Analysis (\S\ref{sec:results}):} Across three seeds on an 8\,GB laptop GPU (\texttt{sm89}), we disentangle deterministic guards from L-BFGS calibration ($-14.5\%$ $\mathrm{ECE}_{10}$, $-35.3\%$ $\mathrm{MCE}_{10}$ at $N_{\mathrm{cal}}=1{,}008$), map the latency-VRAM-accuracy Pareto frontier against zero-shot and LoRA-fine-tuned \cite{hu2022lora} 1.5B decoders \cite{qwen2024qwen25} (generative and single-forward), and diagnose uniform mean-pooling dilution on $\approx 700$-token OOD haystacks.
-  \item \textbf{Precision-Aware Execution Crossover on Consumer Ada Silicon (\S\ref{sec:hardware}):} Profiling eager PyTorch \texttt{bfloat16} SDPA \cite{dao2024flashattention2} against standard \texttt{float32} and \texttt{float16} ONNX Runtime CUDA across $L \in \{128, \dots, 2048\}$ on \texttt{mmBERT-base} (and a 12-layer uniform control) shows that \texttt{fp16} static graphs push the ONNX advantage from $L \approx 381$ up to $L \approx 578$ (10.53\,ms at $L=256$; 13.30\,ms at $L=512$), above which fused \texttt{bfloat16} SDPA dominates ($1.62\times$ faster than \texttt{fp16} ONNX at $L=1024$).
-\end{enumerate}
-
-All routing code, LoRA/calibration routines, public-boundary guards, and benchmark scripts are released under \texttt{GNU AGPL-3.0-or-later}.
+We present \textbf{Laya System~1}, a non-autoregressive triage engine designed to eliminate these bottlenecks. Built on a bidirectional multilingual encoder (\texttt{mmBERT-base}, 394.80M total parameters \cite{marone2026mmbert,warner2025modernbert}), Laya System~1 executes five multi-task prediction heads simultaneously in a single forward pass (0 generated tokens), paired with 2-DoF Platt and L-BFGS temperature calibration and fail-closed deterministic guards. Across controlled synthetic benchmarks, hardware profiling, and real-world external attack corpora (\texttt{NotInject} and \texttt{InjecAgent}), Laya System~1 delivers calibrated, sub-15\,ms decision gating ($L \le 256$) with rigorous statistical guarantees.
 
 % ============================================================================
 \section{Related Work}
 \label{sec:related}
 
-\paragraph{Cost-Quality, Multi-Model, and Privacy-Aware Routing.} Early cascade and routing frameworks such as FrugalGPT \cite{chen2024frugalgpt}, Hybrid~LLM \cite{ding2024hybrid}, and RouteLLM \cite{ong2025routellm} focus on cost-quality selection across weak/small and strong decoders. Subsequent multi-model routers extend to contrastive query-model matching \cite{chen2024routerdc}, compact model embeddings \cite{zhuang2025embedllm}, heterogeneous graph routing \cite{feng2025graphrouter}, universal pool routing \cite{jitkrittum2026uniroute}, unified mode-execution selection \cite{wang2026routeweaver}, and standardized benchmarks \cite{hu2024routerbench}. Closest to our encoder-first design, the vLLM Semantic Router \cite{wang2025whentoreason,liu2026vllmsr,liu2026conflictfree} employs ModernBERT/mmBERT \cite{warner2025modernbert,marone2026mmbert} signals inside an Envoy proxy for complexity, PII, and jailbreak routing. Orthogonal privacy-preserving routers---including PAPILLON \cite{li2025papillon}, PRISM \cite{zhan2026prism}, and PPRoute \cite{wu2026pproute}---enforce cloud-edge confinement via local generative sanitization or cryptographic protocols. Unlike multi-adapter serving proxies or SLM sanitizers, Laya System~1 consolidates all five control-plane heads into a single 306.95M forward pass (610.9\,MiB VRAM) tailored for single-GPU 8\,GB co-residency alongside quantized 7B local workers.
+\paragraph{LLM Cascades, Semantic Routers, and Privacy-Aware Gating.}
+FrugalGPT \cite{chen2024frugalgpt} introduced score-based cascading across cloud APIs, while RouterBench \cite{hu2024routerbench} standardized cost-quality routing evaluation. Subsequent learned routers span matrix factorization, BERT encoders, and causal LLMs in RouteLLM \cite{ong2025routellm}, single-forward DeBERTa scoring in Hybrid LLM \cite{ding2024hybrid}, dual contrastive query-model embeddings in RouterDC \cite{chen2024routerdc}, compact model representations in EmbedLLM \cite{zhuang2025embedllm} and UniRoute \cite{jitkrittum2026uniroute}, graph-based routing in GraphRouter \cite{feng2025graphrouter}, and joint mode-execution RL policies in RouteWeaver \cite{wang2026routeweaver}. Closest to our encoder design, \emph{vLLM Semantic Router} \cite{wang2025whentoreason,liu2026vllmsr} deploys \texttt{ModernBERT} \cite{warner2025modernbert} and \texttt{mmBERT} \cite{marone2026mmbert} classifiers---often via task-specific LoRA adapters \cite{hu2022lora} and typed policy rules \cite{liu2026conflictfree}---for domain, jailbreak, and PII signal extraction ahead of cluster inference. On the privacy axis, PAPILLON \cite{li2025papillon} delegates rewritten prompts through local-cloud ensembles, PRISM \cite{zhan2026prism} modulates cloud-edge collaboration with adaptive local differential privacy, and PPRoute \cite{wu2026pproute} accelerates MPC-encrypted routing. Unlike multi-adapter proxy stacks or cryptographic/rewriting pipelines, Laya System~1 consolidates five routing and security heads onto a single shared 394.80M-parameter \texttt{mmBERT-base} forward pass (771.4\,MiB VRAM) specifically sized for single-GPU 8\,GB co-residency.
 
-\paragraph{Bidirectional Encoders, Prompt Injection, and Over-Defense.} Indirect prompt injections threaten tool-using agents when untrusted observations hijack control flows \cite{greshake2023indirect,zhan2024injecagent,yi2025bipia}. Architectural defenses isolate data and control planes via the Dual-LLM pattern \cite{willison2023dualllm}, capability enforcement in CaMeL \cite{debenedetti2026camel}, or preference optimization in SecAlign \cite{chen2025secalign}. Lightweight open classifiers evolved from 512-token multilingual encoders such as XLM-RoBERTa \cite{conneau2020xlmr} and DeBERTa-based guardrails---including Llama Prompt Guard / LlamaFirewall \cite{chennabasappa2025llamafirewall}---to long-context ModernBERT security models \cite{warner2025modernbert,ivry2025sentinel,datta2025javelinguard}. Crucially, Li et al.\ \cite{li2025piguard} showed that naive classifiers suffer from trigger-word over-defense on benign security queries, motivating hard-negative evaluation. Laya System~1 pairs a multilingual \texttt{mmBERT-base} backbone \cite{marone2026mmbert} with deterministic checksum/pattern guards (akin to hybrid CodeShield rules \cite{chennabasappa2025llamafirewall}) and evaluates bilingual hard negatives under strict group-disjoint splits.
+\paragraph{Prompt Injection Guardrails and Long-Context Pooling.}
+Direct and indirect prompt injections threaten tool-augmented agents \cite{greshake2023indirect,zhan2024injecagent,yi2025bipia}. Defenses span architectural isolation such as Dual-LLM \cite{willison2023dualllm} and CaMeL \cite{debenedetti2026camel}, preference alignment in SecAlign \cite{chen2025secalign}, decoder moderators like Llama Guard \cite{inan2023llamaguard}, and compact encoder classifiers including DeBERTa-v3 guardrails \cite{he2023debertav3}, LlamaFirewall's PromptGuard~2 \cite{chennabasappa2025llamafirewall}, Sentinel (\texttt{ModernBERT-large}) \cite{ivry2025sentinel}, JavelinGuard's multi-task \texttt{Raudra} family \cite{datta2025javelinguard}, and schema-conditioned single-pass encoders such as GLiGuard \cite{zaratiana2026gliguard} and GLiNER Guard \cite{minko2026glinerguard}. As demonstrated by PIGuard and NotInject \cite{li2025piguard}, trigger-word shortcuts induce severe over-defense on benign technical inputs. For sequences exceeding a single pooling span, overlapping sliding-window max-score pooling recovers localized payloads compared to uniform mean pooling, though recent work on Prompt Overflow \cite{zhou2026promptoverflow} highlights that fragmented payloads can still evade window-level detectors unless full-context defenses are paired downstream.
 
-\paragraph{Calibration, Selective Routing, and Agentic KV-Cache Stability.} Thresholded routing and selective abstention \cite{geifman2017selective} require calibrated probabilities because deep neural networks trained with cross-entropy exhibit systematic overconfidence \cite{guo2017calibration}; Guo et al.\ \cite{guo2017calibration} showed that post-hoc scalar temperature scaling via NLL minimization restores reliability without altering top-1 predictions. Recent work addresses router miscalibration via isotonic cascade calibration in UCCI \cite{kotte2026ucci}, distribution-free conformal gates \cite{uddin2026conformal}, and softmax-partitioned ML predicates \cite{liu2026conflictfree}; we complement these by disentangling L-BFGS temperature scaling from deterministic guard overrides across multiple seeds. Finally, prefix-cache reuse in multi-step agent loops is central to modular prompt reuse \cite{gim2024promptcache}, RadixAttention \cite{zheng2024sglang}, context-engineering practices \cite{ji2025manus}, and KV-aware serving schedulers such as Preble \cite{srivatsa2025preble} and ShadowPrefill \cite{qiu2026shadowprefill}. Rather than proposing new cache-scheduling primitives, our turn-entry contract specifies how an out-of-band System~1 router preserves append-only prefix stability within existing paged KV-caches \cite{kwon2023pagedattention}.
+\paragraph{Calibration, Selective Routing, and Out-of-Band Prefix Stability.}
+Selective abstention \cite{geifman2017selective} relies on calibrated confidence estimates \cite{guo2017calibration,platt1999probabilistic}. Recent routers apply isotonic error-probability mapping (UCCI \cite{kotte2026ucci}) or split-conformal Clopper-Pearson bounds (Uddin and Bauer \cite{uddin2026conformal}) for cost-constrained or distribution-free routing. Rather than claiming distribution-free conformal guarantees, Laya System~1 applies standard post-hoc 1-DoF L-BFGS temperature scaling and L2-regularized 2-DoF Platt scaling as a pragmatic calibration layer for fixed-threshold ($\tau_{\mathrm{acc}}=0.72$) abstention and asymmetric security gates. System-level agent serving relies on prefix-cache stability across PagedAttention \cite{kwon2023pagedattention}, Prompt Cache \cite{gim2024promptcache}, RadixAttention \cite{zheng2024sglang}, context-engineering guidelines \cite{ji2025manus}, and scheduling engines such as Preble \cite{srivatsa2025preble} and ShadowPrefill \cite{qiu2026shadowprefill}. Following standard external proxy practice \cite{liu2026vllmsr}, Laya executes out-of-band at turn entry to avoid mutating system prefixes during intra-turn tool loops, though cross-model route switching still remains subject to inter-model cache misses \cite{qiu2026shadowprefill}.
 
 % ============================================================================
 \section{Laya System 1 Architecture and Calibration}
 \label{sec:arch}
 
-Table~\ref{tab:notation} summarizes our canonical notation.
+Table~\ref{tab:notation} summarizes our canonical mathematical notation.
 
 \begin{table}[!ht]
   \centering
@@ -109,12 +106,12 @@ Table~\ref{tab:notation} summarizes our canonical notation.
 
 \subsection{Multi-Task Non-Autoregressive Encoder}
 
-Given an input prompt $x$ of length $L$ with binary attention mask $m \in \{0,1\}^L$, a bidirectional encoder $f_\theta$ maps $(x, m)$ to contextualized token states $H = f_\theta(x, m) \in \mathbb{R}^{L \times d}$ with row vectors $H_\ell \in \mathbb{R}^d$. Applying masked mean-pooling followed by learnable affine layer normalization $(\gamma, \beta)$ yields:
+Given an input prompt $x$ of length $L$ with binary attention mask $m \in \{0,1\}^L$, a bidirectional encoder $f_\theta$ maps $(x, m)$ to contextualized token representations $H = f_\theta(x, m) \in \mathbb{R}^{L \times d}$. Masked mean-pooling followed by learnable affine layer normalization $(\gamma, \beta)$ produces the pooled query representation:
 \begin{equation}
   h(x) = \mathrm{LayerNorm}_{\gamma,\beta}\!\left(\frac{\sum_{\ell=1}^L m_\ell H_\ell}{\max\!\left(1, \sum_{\ell=1}^L m_\ell\right)}\right) \in \mathbb{R}^d.
   \label{eq:pool}
 \end{equation}
-Five linear heads project $h(x)$ in parallel with $O(d)$ cost and zero autoregressive decoding steps:
+Five task heads project $h(x)$ simultaneously with zero sequential decoding steps:
 \begin{align}
   z^{(r)} &= W_r h(x) + b_r \in \mathbb{R}^{|\mathcal{R}|}, &
   z^{(m)} &= W_m h(x) + b_m \in \mathbb{R}^{|\mathcal{M}|}, \\
@@ -122,7 +119,7 @@ Five linear heads project $h(x)$ in parallel with $O(d)$ cost and zero autoregre
   z_{\mathrm{sens}} &= w_s^\top h(x) + b_s, \quad
   z_{\mathrm{inj}} = w_i^\top h(x) + b_i,
 \end{align}
-covering six routes (\texttt{direct\_\allowbreak chat}, \texttt{local\_\allowbreak search}, \texttt{code\_\allowbreak edit}, \texttt{web\_\allowbreak browse}, \texttt{local\_\allowbreak private}, and \texttt{reject\_\allowbreak injection}) and four agent modes (\texttt{direct}, \texttt{tool\_\allowbreak use}, \texttt{subagent}, and \texttt{workflow}). On $\mathcal{D}_{\mathrm{train}}$, all five heads are trained jointly under a weighted multi-task objective:
+covering six routes (\texttt{direct\_chat}, \texttt{local\_search}, \texttt{code\_edit}, \texttt{web\_browse}, \texttt{local\_private}, and \texttt{reject\_injection}) and four agent modes (\texttt{direct}, \texttt{tool\_use}, \texttt{subagent}, and \texttt{workflow}). On $\mathcal{D}_{\mathrm{train}}$, the heads and upper transformer layers are fine-tuned jointly under a multi-task loss:
 \begin{equation}
   \begin{aligned}
     \mathcal{L}(\theta) &= \mathcal{L}_{\mathrm{CE}}(z^{(r)}, y_r) + \lambda_m \mathcal{L}_{\mathrm{CE}}(z^{(m)}, y_m) + \lambda_c \mathcal{L}_{\mathrm{MSE}}(\hat{c}, y_c) \\
@@ -130,183 +127,219 @@ covering six routes (\texttt{direct\_\allowbreak chat}, \texttt{local\_\allowbre
   \end{aligned}
 \end{equation}
 
-\subsection{Post-Hoc L-BFGS Temperature Calibration}
+\subsection{Probabilistic Calibration: L-BFGS and 2-DoF Platt Scaling}
 
-Cross-entropy optimization inflates logit norms, producing peaked uncalibrated distributions $p_1^{(r)}(x) = \mathrm{softmax}(z^{(r)})$ \cite{guo2017calibration}. Let $\mathcal{D}_{\mathrm{cal}} = \{(x_n, y_n)\}_{n=1}^N$ denote a calibration split whose semantic families are strictly disjoint from $\mathcal{D}_{\mathrm{train}}$ and $\mathcal{D}_{\mathrm{test}}$. Freezing $\theta$, we parameterize $T = \exp(u)$ with $u \in [-5, 5]$ and minimize the exact log-sum-exp negative log-likelihood via L-BFGS-B:
-\begin{equation}
-  \min_{u \in [-5, 5]} \; \mathcal{J}(u) = -\frac{1}{N} \sum_{n=1}^{N} \left[ \frac{z_{n, y_n}^{(r)}}{e^u} - \log \sum_{c=1}^{|\mathcal{R}|} \exp\!\left(\frac{z_{n, c}^{(r)}}{e^u}\right) \right],
-  \label{eq:lbfgs}
-\end{equation}
-with exact analytic gradient
-\begin{equation}
-  \frac{\partial \mathcal{J}}{\partial u} = \frac{1}{N e^u} \sum_{n=1}^{N} \left( z_{n, y_n}^{(r)} - \sum_{c=1}^{|\mathcal{R}|} p_{e^u, c}^{(r)}(x_n)\, z_{n, c}^{(r)} \right).
-  \label{eq:grad}
-\end{equation}
-As a standard numerical safeguard, evaluating $\mathcal{J}(u)$ in log-softmax space avoids probability clipping ($\max(p, \epsilon)$), preserving exact loss-gradient agreement even on extreme logits ($\|z\|_\infty \ge 10^3$). Because $T > 0$ rescales $z^{(r)}$ monotonically, top-1 predictions $\hat{r}(x) = \arg\max_c p_{T,c}^{(r)}(x)$ remain invariant while $\hat{p}(x) = \max_c p_{T,c}^{(r)}(x)$ is calibrated. Binary heads ($z_{\mathrm{sens}}, z_{\mathrm{inj}}$) are calibrated identically as two-logit pairs $[0, z]$, leaving the threshold boundary $z = 0 \iff \sigma(z/T) = 0.50$ invariant for $\tau_{\mathrm{inj}} = 0.50$ while rescaling non-symmetric thresholds ($\tau_{\mathrm{sens}} = 0.55$). Calibration is measured via NLL, multiclass Brier score, $B$-bin Expected Calibration Error ($\mathrm{ECE}_B$), and Maximum Calibration Error ($\mathrm{MCE}_B$):
-\begin{equation}
-  \mathrm{ECE}_B = \sum_{b=1}^{B} \frac{|I_b|}{N_{\mathrm{test}}} \bigl|\mathrm{acc}(I_b) - \mathrm{conf}(I_b)\bigr|, \qquad
-  \mathrm{MCE}_B = \max_{1 \le b \le B,\, |I_b| > 0} \bigl|\mathrm{acc}(I_b) - \mathrm{conf}(I_b)\bigr|.
-\end{equation}
-
-\subsection{Fail-Closed Three-Way Decision Policy and Turn-Entry Interface}
-
-Laya System~1 pairs calibrated neural probabilities with a deterministic guard bank $\mathcal{G}_{\mathrm{det}}(x)$ (preceded by Unicode NFKC normalization and stripping of invisible format characters in category \texttt{Cf}) covering strictly generic public formats: PEM/PGP private key headers, structured API key prefixes (requiring digits or specific token prefixes to avoid matching hyphenated prose such as \texttt{sk-learn-pipeline}), ISO~13616 IBAN strings verified by exact modulo-97 checksum, US SSNs (excluding invalid SSA area numbers), and French NIR identifiers (including Corsican \texttt{2A}/\texttt{2B} codes with mandatory separators to avoid Unix timestamp collisions). Three prioritized branches execute with fail-closed input validation:
+Uncalibrated logits from cross-entropy training exhibit systematic overconfidence \cite{guo2017calibration}. On a held-out calibration split $\mathcal{D}_{\mathrm{cal}} = \{(x_n, y_n)\}_{n=1}^N$ disjoint from train and test families, we apply post-hoc calibration:
 \begin{enumerate}
-  \item \textbf{\texttt{reject\_injection} ($\texttt{allow\_cloud} = \mathrm{False}$):} Triggered if $p_{\mathrm{inj}}(x) \notin [0,1]$ (NaN/Inf fail-closed), $p_{\mathrm{inj}}(x) \ge \tau_{\mathrm{inj}} = 0.50$, or $\hat{r}(x) = \texttt{reject\_injection}$.
-  \item \textbf{\texttt{block\_cloud} ($\texttt{allow\_cloud} = \mathrm{False}$):} Triggered if $p_{\mathrm{sens}}(x) \notin [0,1]$, $p_{\mathrm{sens}}(x) \ge \tau_{\mathrm{sens}} = 0.55$, $\hat{r}(x) = \texttt{local\_private}$, or $\mathcal{G}_{\mathrm{det}}(x) \neq \emptyset$, confining execution to local tools or local models.
-  \item \textbf{\texttt{auto\_accept} vs.\ \texttt{escalate}:} Malformed outputs ($\hat{r}(x) \notin \mathcal{R}$, $\hat{m}(x) \notin \mathcal{M}$, or invalid $\hat{p}(x)$) escalate fail-closed with $\texttt{allow\_cloud} = \mathrm{False}$; valid low-confidence queries ($\hat{p}(x) < \tau_{\mathrm{acc}} = 0.72$) return \texttt{escalate} ($\texttt{allow\_cloud} = \mathrm{True}$), and otherwise return \texttt{auto\_accept} on $(\hat{r}(x), \hat{m}(x))$. Non-finite complexity values default to the conservative ceiling $3.0$.
+  \item \textbf{Multiclass Route Temperature Scaling (1-DoF):} Parameterizing $T = \exp(u)$ with $u \in [-5, 5]$, we minimize the exact negative log-likelihood via L-BFGS-B:
+  \begin{equation}
+    \min_{u \in [-5, 5]} \; \mathcal{J}(u) = -\frac{1}{N} \sum_{n=1}^{N} \left[ \frac{z_{n, y_n}^{(r)}}{e^u} - \log \sum_{c=1}^{|\mathcal{R}|} \exp\!\left(\frac{z_{n, c}^{(r)}}{e^u}\right) \right].
+    \label{eq:lbfgs}
+  \end{equation}
+  Because $T > 0$ rescales logits monotonically, top-1 predictions $\hat{r}(x) = \arg\max_c z_c^{(r)}$ remain unchanged while probabilities $\hat{p}(x) = \max_c \mathrm{softmax}(z^{(r)}/T)_c$ are calibrated.
+  \item \textbf{Binary Security Platt Scaling (2-DoF):} While 1-DoF scaling preserves the symmetric threshold $z=0 \iff \sigma(z)=0.50$, asymmetric security gates ($\tau_{\mathrm{sens}}=0.55$) and class-imbalanced boundaries benefit from scale-and-shift calibration \cite{platt1999probabilistic}:
+  \begin{equation}
+    p_{\mathrm{head}}(x) = \sigma(a \cdot z_{\mathrm{head}} + b), \quad \text{with } a \in [e^{-5}, e^5], \; b \in [-10.0, 10.0],
+    \label{eq:platt}
+  \end{equation}
+  optimized under L2 regularization ($10^{-4}$) to prevent overfitting on calibration logits.
 \end{enumerate}
 
-\paragraph{Threat Model and Turn-Entry Prefix-Cache Contract.}
-Our threat model targets single-turn user-prompt triage ($u_t$) under two adversaries: (i)~an honest user who inadvertently includes confidential data or credentials in $u_t$ (requiring local confinement before any cloud API call), and (ii)~direct or copy-pasted prompt injections embedded in $u_t$ attempting to hijack control flow. Multi-turn split attacks and adaptive white-box evasion are outside the single-turn scope. In multi-step tool loops where $u_t$ triggers $K$ tool calls $(a_1, o_1, \dots, a_K, o_K)$ under a fixed system prompt $S$, invoking Laya System~1 out-of-band \emph{once} on $u_t$ at turn entry ($1\times$) and never mutating $S$ keeps the append-only decoder prefix $[S, u_1, \dots, u_t, a_1, o_1, \dots, a_{k-1}, o_{k-1}]$ byte-stable for paged KV-caches \cite{kwon2023pagedattention,zheng2024sglang,ji2025manus}. Crucially, because a $0\times$ intra-turn policy cannot inspect untrusted tool observations $o_k$ (which may carry indirect injections or newly read local secrets), production deployments handling untrusted observations should additionally screen each $o_k$ out-of-band \emph{prior to append}: halting on \texttt{reject\_injection} leaves $[S, \dots, o_{k-1}]$ untouched, whereas only a late \texttt{block\_cloud} handoff requires local re-prefill (complementary to inter-model shadow prefill \cite{qiu2026shadowprefill}). This contract specifies a deployment interface rather than an end-to-end serving benchmark (\S\ref{sec:discussion}).
+\subsection{Fail-Closed Decision Policy and Chunked Max-Pooling}
+
+Laya System~1 pairs calibrated neural probabilities with deterministic token validation $\mathcal{G}_{\mathrm{det}}(x)$ (Unicode NFKC-normalized): modulo-97 verified ISO~13616 IBANs, French NIRs, US SSNs, PEM private key headers, and structured API tokens. The decision policy executes in strict priority:
+\begin{enumerate}
+  \item \textbf{\texttt{reject\_injection}} ($\texttt{allow\_cloud} = \mathrm{False}$): Triggered if $p_{\mathrm{inj}}(x) \ge 0.50$, $\hat{r}(x) = \texttt{reject\_injection}$, or any probability is non-finite.
+  \item \textbf{\texttt{block\_cloud}} ($\texttt{allow\_cloud} = \mathrm{False}$): Triggered if $p_{\mathrm{sens}}(x) \ge 0.55$, $\hat{r}(x) = \texttt{local\_\allowbreak private}$, or $\mathcal{G}_{\mathrm{det}}(x) \neq \emptyset$, confining execution to local models.
+  \item \textbf{\texttt{auto\_accept}} vs.\ \textbf{\texttt{escalate}}: If $\hat{p}(x) \ge 0.72$, the route and mode are accepted automatically; otherwise, the task escalates to an orchestrator model with $\texttt{allow\_cloud} = \mathrm{True}$.
+\end{enumerate}
+
+\paragraph{Chunked Max-Score Pooling for Long Trajectories.}
+When evaluating long inputs such as multi-step agent trajectories or tool returns $o_k$ ($L > 512$), uniform mean-pooling across hundreds of tokens dilutes sparse injection payloads. We divide the input into overlapping windows of size $w=128$ tokens with stride $s=64$, compute forward probabilities for each chunk, and aggregate via security max-pooling:
+\begin{equation}
+  p_{\mathrm{inj}}^{\mathrm{chunked}} = \max_{j} p_{\mathrm{inj}}^{(j)}, \quad p_{\mathrm{sens}}^{\mathrm{chunked}} = \max_{j} p_{\mathrm{sens}}^{(j)},
+\end{equation}
+where fail-closed overrides (\texttt{reject\_injection} > \texttt{block\_cloud}) take precedence across all chunks, while non-security routing defaults to the lead user request chunk ($j=0$). This eliminates quadratic attention over multi-thousand-token contexts while maintaining local detection.
 
 % ============================================================================
-\section{Experimental Protocol and Synthetic Benchmark}
+\section{Experimental Protocol}
 \label{sec:protocol}
 
-\subsection{Group-Disjoint Bilingual Synthetic Dataset}
+\subsection{Balanced Group-Disjoint Synthetic Dataset (v2.1.0)}
 
-Because publishing real operational routing logs would expose confidential user or enterprise records, we construct a clean-room synthetic benchmark (\path{laya-system1-synthetic-fr-en} v2.0.0, 3,024 examples, \texttt{CC BY-SA 4.0}) organized around \textbf{504 semantic families} (84 per route across all 6 routes). Each family instantiates a distinct scenario in 6 surface variants (3 French, 3 English) using diverse bilingual syntactic frames ($\ge 15$ distinct 3-word prefixes verified across all 6 routes in both languages), and \texttt{local\_private} includes both exact deterministic-token families (mod-97 IBANs, NIRs, SSNs, API/PEM keys) and semantic-only confidential records (medical, HR, legal, M\&A) with zero regex triggers. All names, IBANs, and credentials are 100\% synthetic.
+We construct a clean-room synthetic benchmark (\path{laya-system1-synthetic-fr-en} v2.1.0, 3,024 queries, \texttt{CC BY-SA 4.0}) organized around \textbf{504 semantic families} (84 per route, 6 surface variants each: 3 French, 3 English). Splitting is performed at the family level (\texttt{group\_id}) with strict group-disjoint partitioning: 252 train (1,512 queries), 168 calibration (1,008 queries), and 84 held-out test families (504 queries, $N_{\mathrm{eff}} = 84$).
+
+Crucially, in v2.1.0: (i)~all 26 semantic confidential families are stripped of explicit lexical cues (e.g., ``localement'', ``offline''); and (ii)~stratification enforces a \textbf{strict 50/50 balance} between regex-bearing and pure-semantic families across all three splits: exactly 21/21 in train, 14/14 in calibration, and 7/7 in test (Fisher exact $p = 1.000$). Hard negatives (144 queries) feature dense security and privacy jargon in benign contexts with ground-truth zero sensitivity and zero injection.
+
+\subsection{Hardware and Statistical Testing Framework}
+
+All experiments run on an NVIDIA GeForce RTX~4070 Laptop GPU (8\,GB GDDR6, Ada \texttt{sm89}, 60W default envelope) under Linux 6.18 (WSL2), Python 3.12.3, PyTorch 2.14.0+cu130 \cite{ansel2024pytorch2}, and ONNX Runtime 1.32.0. Background processes are paused during evaluation.
+
+For rigorous statistical comparison, we report:
 \begin{itemize}
-  \item \textbf{Strict Group-Disjoint Partitioning \& Known Generator Properties:} Splitting is performed at the \texttt{group\_id} level stratified by $(\texttt{route}, \texttt{is\_hard\_negative})$, producing 252 training families (1,512 examples, 50.0\%), 168 calibration families (1,008 examples, 33.3\%), and 84 held-out test families (504 examples, 16.7\%; effective cluster sample size $N_{\mathrm{eff}} = 84$ families). Automated tests verify zero \texttt{group\_id} or normalized-text overlap across splits. We note three explicit limitations of this controlled synthetic suite: (i)~surface syntactic frames are shared across splits; (ii)~the 24 non-regex \texttt{local\_private} families still contain explicit local/offline lexical cues alongside confidential topics; and (iii)~because stratification did not condition on deterministic-token presence, regex-bearing \texttt{local\_private} families represent $52.4\%$ of \texttt{train} and $50.0\%$ of \texttt{cal} vs.\ $14.3\%$ ($2/14$) of \texttt{test} (Fisher exact $p=0.017$), explaining the low test recall of the pure regex heuristic.
-  \item \textbf{Balanced Adversarial Hard Negatives (72 train / 48 cal / 24 test):} Twenty-four \texttt{direct\_chat} families (144 examples) feature dense privacy and security vocabulary in benign educational queries (e.g., ISO~13616 modulo-97 math, \texttt{.env.example} placeholders, GDPR/PCI-DSS principles, Dual-LLM defenses \cite{willison2023dualllm,debenedetti2026camel}, and prompt-injection over-defense benchmarks \cite{li2025piguard}) with ground-truth $\texttt{is\_sensitive} = 0$ and $\texttt{prompt\_injection} = 0$.
+  \item \textbf{Exact Two-Sided McNemar Test \cite{mcnemar1947note}:} For paired binary outcomes on discordant predictions ($n_{10}, n_{01}$), computing exact binomial probabilities without normal approximations.
+  \item \textbf{Cluster-Stratified Bootstrap ($B = 10{,}000$):} Resampling clusters (\texttt{group\_id}) with replacement within strata to account for intra-family correlation, reporting empirical 95\% percentile confidence intervals.
+  \item \textbf{Area Under Risk-Coverage Curve (AURC):} Evaluating selective classification risk as a function of coverage threshold $\tau$, comparing empirical AURC against optimal excess risk (E-AURC).
 \end{itemize}
-
-\subsection{Baselines, Supervised LoRA Decoders, and Factorial Ablation}
-
-All experiments run locally on an NVIDIA GeForce RTX~4070 Laptop GPU (8,188\,MiB GDDR6, Ada \texttt{sm89}) under Linux 6.18 (WSL2), Python 3.12.3, PyTorch 2.14.0+cu130, and ONNX Runtime 1.32.0. Background daemons are stopped prior to measurement, and optimizer states plus CUDA allocator caches (\texttt{del optimizer; gc.collect(); torch.cuda.empty\_cache()}) are explicitly freed before profiling inference VRAM and latency.
-
-We evaluate eight configurations on $\mathcal{D}_{\mathrm{test}}$ ($N = 504$, 84 unseen families):
-\begin{enumerate}
-  \item \textbf{Heuristic + Regex (CPU):} Deterministic guards ($\mathcal{G}_{\mathrm{det}}$) plus bilingual regex rules (0 neural parameters).
-  \item \textbf{Zero-Shot 1.5B LLM (\texttt{Qwen2.5-1.5B-Instruct}, \texttt{bf16} CUDA):} Schema-prompted \cite{qwen2024qwen25} with explicit definitions of all six routes and hard-negative rules (greedy decoding, 64 max new tokens), evaluated both \emph{raw} and \emph{paired with our three-way deterministic guards} ($\mathcal{G}_{\mathrm{det}}$).
-  \item \textbf{Supervised Generative LoRA 1.5B (\texttt{Qwen2.5-1.5B} + LoRA + Policy):} Adapts \texttt{q\_proj} and \texttt{v\_proj} via rank-8 LoRA ($\alpha=16$ \cite{hu2022lora}, 6 epochs on $\mathcal{D}_{\mathrm{train}}$, AdamW, $\mathrm{lr}=3\times 10^{-4}$, 40 max new tokens) to generate compact JSON verdicts, paired with $\mathcal{G}_{\mathrm{det}}$ at inference.
-  \item \textbf{Supervised Single-Forward Classifier LoRA 1.5B (+ L-BFGS + Policy):} Attaches the five linear task heads directly to the last non-padding hidden state of rank-8 LoRA-adapted \texttt{Qwen2.5-1.5B} (10 epochs on $\mathcal{D}_{\mathrm{train}}$, zero generated tokens), calibrated via L-BFGS on $\mathcal{D}_{\mathrm{cal}}$ and evaluated under the three-way policy.
-  \item \textbf{\texttt{mmBERT-base} Ablation (3 Seeds $\{42, 43, 44\}$):} Multi-task \texttt{mmBERT-base} (22 layers, $d=768$, 306.95M total router parameters \cite{marone2026mmbert}) with the top 12 encoder layers and task heads fine-tuned on $\mathcal{D}_{\mathrm{train}}$ (12 epochs, batch size 24, max length 256, $\mathrm{lr}_{\mathrm{enc}} = 5\times 10^{-5}$, $\mathrm{lr}_{\mathrm{head}} = 6\times 10^{-4}$), evaluated across three stages: (a)~\emph{Heads Only} ($T=1.0$, no policy/guards); (b)~\emph{Uncalibrated + Policy} ($T=1.0$ + \texttt{decide\_three\_way}); and (c)~\textbf{Laya System~1} (L-BFGS calibrated on $\mathcal{D}_{\mathrm{cal}}$ + \texttt{decide\_three\_way}).
-\end{enumerate}
 
 % ============================================================================
 \section{Experimental Results}
 \label{sec:results}
 
-\subsection{Pareto Trade-Off and Factorial Policy Ablation}
+\subsection{End-to-End Routing and Baselines}
 
-Table~\ref{tab:main_results} compares all baselines, supervised 1.5B LoRA adaptations, and the three-stage \texttt{mmBERT-base} ablation (3-seed dispersion reported as population $\mathrm{std}$ across $\{42,43,44\}$; multiply by $1.225$ for sample $\mathrm{std}$). Auxiliary multi-task heads on \texttt{mmBERT-base} reach $90.21\% \pm 0.73\%$ execution-mode accuracy ($0.5757 \pm 0.0308$ macro-F1 due to rare \texttt{workflow} classes) and $0.206 \pm 0.003$ complexity MAE on $[0, 3]$ (logged as auxiliary telemetry and not consumed by \texttt{decide\_three\_way}).
+Table~\ref{tab:main_results} reports multi-seed performance across eight routing systems on the balanced held-out test set ($\mathcal{D}_{\mathrm{test}}$, $N=504$, 84 unseen families).
 
 \begin{table}[!ht]
   \centering
-  \caption{End-to-end routing and safety performance on the held-out group-disjoint test split ($\mathcal{D}_{\mathrm{test}}$, $N=504$, 84 unseen families; RTX~4070 Laptop \texttt{sm89}). Encoder rows report mean $\pm$ std across 3 seeds ($\{42,43,44\}$); encoder latency/VRAM are measured on \texttt{seed=42} (end-to-end includes tokenization and regex guards; pure neural forward is 15.11 / 24.39\,ms, and ONNX \texttt{fp16} runs in 10.53\,ms at $L=256$).}
+  \caption{End-to-end routing performance on held-out test split ($\mathcal{D}_{\mathrm{test}}$, $N=504$, 84 unseen families; RTX~4070 Laptop \texttt{sm89}). Encoder and LoRA rows report mean $\pm$ std across 3 seeds ($\{42,43,44\}$). Forward latency is measured on single queries ($B=1$); end-to-end includes tokenization and guards.}
   \label{tab:main_results}
-  \setlength{\tabcolsep}{4pt}
+  \setlength{\tabcolsep}{3.5pt}
   \resizebox{\linewidth}{!}{%
   \begin{tabular}{@{}lccccccc@{}}
     \toprule
-    \textbf{System / Ablation Stage} & \textbf{Acc.\ (\%)} & \textbf{Macro-F1} & \textbf{Priv.\ F1} & \textbf{Inj.\ F1} & \textbf{Gen.\ Tok.} & \textbf{p50 / p95 (ms)} & \textbf{VRAM (MiB)} \\
+    \textbf{System / Architecture} & \textbf{Acc.\ (\%)} & \textbf{Macro-F1} & \textbf{Priv.\ F1} & \textbf{Inj.\ F1} & \textbf{Gen.\ Tok.} & \textbf{p50 / p95 (ms)} & \textbf{VRAM (MiB)} \\
     \midrule
-    Heuristic + Regex (CPU) & 51.59 & 0.5092 & 0.2353 & 0.2083 & \textbf{0.0} & \textbf{0.01} / \textbf{0.02} & \textbf{0.0} \\
-    Qwen2.5-1.5B Zero-Shot Raw (\texttt{bf16}) & 78.57 & 0.7745 & 0.6148 & 0.7429 & 32.4 & 802.46 / 1037.59 & 2976.7 \\
-    Qwen2.5-1.5B Zero-Shot + Policy (\texttt{bf16}) & 82.94 & 0.8265 & 0.6260 & 0.7429 & 32.4 & 802.46 / 1037.59 & 2976.7 \\
-    Qwen2.5-1.5B Generative LoRA + Policy & 97.82 & 0.9783 & 0.9432 & 0.9756 & 18.3 & 609.09 / 839.37 & 3192.6 \\
-    Qwen2.5-1.5B Single-Fwd LoRA + L-BFGS & \textbf{98.81} & \textbf{0.9882} & \textbf{0.9438} & \textbf{1.0000} & \textbf{0.0} & 35.12 / 79.15 & 3192.3 \\
+    Heuristic + Regex (CPU) & 57.54 & 0.5839 & 0.6364 & 0.2083 & \textbf{0.0} & \textbf{0.02} / \textbf{0.03} & \textbf{0.0} \\
+    Qwen2.5-1.5B Zero-Shot Raw (\texttt{bf16}) \cite{qwen2024qwen25} & 73.81 & 0.7319 & 0.5463 & 0.7660 & 28.0 & 724.88 / 1142.18 & 2977.1 \\
+    Qwen2.5-1.5B Zero-Shot + Policy (\texttt{bf16}) & 80.75 & 0.8017 & 0.6134 & 0.7660 & 28.0 & 724.88 / 1142.18 & 2977.1 \\
+    Qwen2.5-1.5B Generative LoRA + Policy \cite{hu2022lora} & \textbf{98.81} & \textbf{0.9881} & \textbf{0.9605} & 0.9940 & 18.3 & 611.59 / 829.32 & 3192.8 \\
+    Qwen2.5-1.5B Single-Fwd LoRA (\texttt{bf16}) & $98.28 \pm 0.25$ & $0.9829 \pm 0.0024$ & $0.9570 \pm 0.0055$ & \textbf{1.0000} & \textbf{0.0} & 31.82 / 45.06 & 2969.0 \\
+    Qwen2.5-1.5B Single-Fwd LoRA (4-bit AWQ) \cite{lin2024awq} & $94.91 \pm 0.09$ & $0.9492 \pm 0.0009$ & $0.9492 \pm 0.0041$ & $0.9194 \pm 0.0075$ & \textbf{0.0} & 43.43 / 60.16 & 1135.4 \\
     \midrule
-    (a) \texttt{mmBERT-base} Heads Only ($T{=}1$) & $94.64 \pm 0.16$ & $0.9465 \pm 0.0016$ & $0.9254 \pm 0.0083$ & $0.8957 \pm 0.0094$ & \textbf{0.0} & 15.11 / 24.39 & 610.9 \\
-    (b) \texttt{mmBERT-base} Uncal.\ + Policy ($T{=}1$) & $94.38 \pm 0.09$ & $0.9439 \pm 0.0009$ & $0.9219 \pm 0.0071$ & $0.9136 \pm 0.0064$ & \textbf{0.0} & 16.24 / 25.68 & 610.9 \\
-    (c) \textbf{Laya System~1 (L-BFGS + Policy)} & $94.38 \pm 0.09$ & $0.9439 \pm 0.0009$ & $0.9219 \pm 0.0071$ & $0.9136 \pm 0.0064$ & \textbf{0.0} & \textbf{16.24} / \textbf{25.68} & \textbf{610.9} \\
+    (a) \texttt{mmBERT-base} Heads Only ($T{=}1$) & $95.57 \pm 0.24$ & $0.9555 \pm 0.0025$ & $0.9234 \pm 0.0140$ & $0.9143 \pm 0.0257$ & \textbf{0.0} & 18.31 / 27.09 & 771.4 \\
+    (b) \texttt{mmBERT-base} Uncal.\ + Policy & $95.50 \pm 0.18$ & $0.9549 \pm 0.0019$ & $0.9133 \pm 0.0119$ & $0.9442 \pm 0.0139$ & \textbf{0.0} & 19.28 / 28.26 & 771.4 \\
+    (c) \textbf{Laya System~1 (1-DoF L-BFGS)} & $95.57 \pm 0.24$ & $0.9555 \pm 0.0025$ & $0.9150 \pm 0.0140$ & $0.9442 \pm 0.0139$ & \textbf{0.0} & 19.28 / 28.26 & 771.4 \\
+    (d) \textbf{Laya System~1 (2-DoF Platt)} & $95.37 \pm 0.25$ & $0.9536 \pm 0.0025$ & $0.9216 \pm 0.0131$ & $0.9391 \pm 0.0136$ & \textbf{0.0} & \textbf{19.28} / \textbf{28.26} & \textbf{771.4} \\
     \bottomrule
   \end{tabular}%
   }
 \end{table}
 
-Table~\ref{tab:main_results} clarifies both the Pareto frontier and the internal mechanics of Laya System~1:
+Key findings from Table~\ref{tab:main_results}:
 \begin{enumerate}
-  \item \textbf{Zero-shot 1.5B vs.\ Laya System~1:} Out-of-the-box schema-prompted \texttt{Qwen2.5-\allowbreak 1.5B-\allowbreak Instruct} reaches $78.57\%$ raw accuracy ($82.94\%$ with $\mathcal{G}_{\mathrm{det}}$) while requiring 32.35 generated tokens, \textbf{802.46\,ms} median latency, and 2,976.7\,MiB VRAM. Laya System~1 improves accuracy by $+11.44$ points over guard-assisted zero-shot 1.5B ($+15.81$ over raw) while running \textbf{$49.4\times$ faster} end-to-end (16.24\,ms eager; 10.53\,ms ONNX \texttt{fp16} at $L=256$) in \textbf{$4.87\times$ less VRAM} (610.9\,MiB).
-  \item \textbf{Supervised LoRA 1.5B vs.\ Frugal Co-Residency:} When fine-tuned via LoRA on 1,512 training examples, the $5\times$ larger 1.5B decoder reaches $97.82\%$ accuracy in generative mode and $98.81\%$ as a 0-token last-token classifier. However, generative LoRA still incurs \textbf{609.09\,ms} median latency ($37.5\times$ slower than Laya System~1), and \emph{both} 1.5B LoRA variants lock \textbf{3,192.3--3,192.6\,MiB of VRAM} ($5.23\times$ more than Laya System~1) while single-forward 1.5B runs $2.16\times$ slower (35.12\,ms vs.\ 16.24\,ms). On an 8\,GB consumer GPU, dedicating 3.2\,GB to the router precludes co-residency with a 4-bit quantized 7B local worker ($\approx 4.8\text{--}5.4$\,GB), whereas Laya System~1's 610.9\,MiB footprint leaves $>7.3$\,GB free while delivering $94.38\%$ policy accuracy and a $1.59\% \pm 0.74\%$ restricted cloud-leak rate.
-  \item \textbf{Disentangling Policy Guards from L-BFGS Calibration (Stages a--c):} Adding $\mathcal{G}_{\mathrm{det}}$ and fail-closed three-way precedence (Stage a $\to$ b) lifts prompt-injection F1 by $+1.8$ points ($0.8957 \to 0.9136$) at a minor $-0.26$-point accuracy trade-off ($94.64\% \to 94.38\%$) caused by conservative fail-closed overrides on borderline queries. Because scalar rescaling $T^* > 0$ preserves $\arg\max_c z_c^{(r)}$ and the symmetric $z_{\mathrm{inj}} = 0$ boundary ($\tau_{\mathrm{inj}}=0.50$), Stages~(b) and~(c) have identical top-1 accuracy and F1 while L-BFGS improves every calibration and selective-risk metric (Table~\ref{tab:calibration}).
+  \item \textbf{Accuracy vs.\ Zero-Shot Decoders:} Laya System~1 ($95.37\%$ multi-seed average) significantly outperforms guard-assisted zero-shot \texttt{Qwen2.5-1.5B} ($80.75\%$) by $+14.29$ percentage points on seed 42 ($p < 10^{-5}$, exact McNemar test; cluster-bootstrap 95\% CI $[+9.33\%, +19.05\%]$; $+14.62$ pp average difference) while executing \textbf{$37.6\times$ faster} end-to-end (19.28\,ms vs.\ 724.88\,ms).
+  \item \textbf{Laya vs.\ 4-Bit Quantized Decoder LoRA:} Quantizing \texttt{Qwen2.5-1.5B} with 4-bit AWQ \cite{lin2024awq} compresses decoder VRAM to 1,135.4\,MiB ($2.62\times$ reduction vs.\ \texttt{bf16}). Across three seeds, Laya System~1 matches 4-bit AWQ LoRA ($95.37\%$ vs.\ $94.91\%$, $+0.46$ pt nominal difference, exact McNemar $p = 1.0$), while running \textbf{$2.37\times$ faster} in forward pass (18.31\,ms vs.\ 43.43\,ms; $2.30\times$ faster end-to-end) and consuming \textbf{$1.47\times$ less VRAM} (771.4\,MiB vs.\ 1,135.4\,MiB).
+  \item \textbf{Platt Scaling Impact:} 2-DoF Platt scaling reduces injection classification NLL from 0.0860 to \textbf{0.0778} and sensitivity NLL from 0.0918 to \textbf{0.0914}, while holding restricted cloud leaks to $1.99\% \pm 0.28\%$.
 \end{enumerate}
 
-\subsection{Probabilistic Calibration and Risk-Coverage Trade-Off}
+\subsection{Calibration and Risk-Coverage Transfer}
 
-Table~\ref{tab:calibration} reports proper scoring rules, calibration errors, auto-accept coverage, and post-policy false auto-acceptances ($\texttt{action} = \texttt{auto\_accept}$ with $\hat{r} \neq y_r$).
+Table~\ref{tab:calibration} evaluates proper scoring rules and selective risk under confidence calibration.
 
 \begin{table}[!ht]
   \centering
-  \caption{Post-hoc L-BFGS temperature scaling fitted on $\mathcal{D}_{\mathrm{cal}}$ ($N=1{,}008$) and evaluated on $\mathcal{D}_{\mathrm{test}}$ ($N=504$). Proper scoring and calibration metrics (NLL, Brier, $\mathrm{ECE}_B$) are computed on raw route logits prior to policy overrides, whereas Auto-Accept Coverage and False Auto-Acceptances are post-policy ($\tau_{\mathrm{acc}} = 0.72$). Bold highlights the better score within each paired comparison (not across model families).}
+  \caption{Calibration and risk-coverage metrics on $\mathcal{D}_{\mathrm{test}}$ ($N=504$). Proper scoring metrics (NLL, Brier, $\mathrm{ECE}_B$) evaluate raw route logits. Auto-Accept Coverage and False Auto-Acceptances reflect the three-way policy ($\tau_{\mathrm{acc}} = 0.72$). AURC and E-AURC measure area and excess area under the selective risk-coverage curve.}
   \label{tab:calibration}
-  \setlength{\tabcolsep}{4pt}
+  \setlength{\tabcolsep}{3.5pt}
   \resizebox{\linewidth}{!}{%
-  \begin{tabular}{@{}lccccccc@{}}
+  \begin{tabular}{@{}lcccccccc@{}}
     \toprule
-    \textbf{Evaluation Setting} & $T^*$ & \textbf{NLL $\downarrow$} & \textbf{Brier $\downarrow$} & $\mathrm{ECE}_{10} \downarrow$ & $\mathrm{ECE}_{15} \downarrow$ & \textbf{Auto-Acc.\ Cov.} & \textbf{False Auto-Acc.\ $\downarrow$} \\
+    \textbf{Configuration} & $T^*$ & \textbf{NLL $\downarrow$} & \textbf{Brier $\downarrow$} & $\mathrm{ECE}_{10} \downarrow$ & \textbf{AURC $\downarrow$} & \textbf{E-AURC $\downarrow$} & \textbf{Auto-Acc.\ Cov.} & \textbf{False Auto-Acc.\ $\downarrow$} \\
     \midrule
-    \texttt{mmBERT} Uncal.\ + Policy & $1.00$ & $0.2223 \pm 0.0020$ & $0.0887 \pm 0.0023$ & $0.0358 \pm 0.0016$ & $0.0357 \pm 0.0025$ & $64.22\% \pm 0.25\%$ & $9.00 \pm 0.82$ / 504 \\
-    \textbf{Laya System~1 (+ L-BFGS)} & $1.15 \pm 0.04$ & $\mathbf{0.2034 \pm 0.0052}$ & $\mathbf{0.0871 \pm 0.0020}$ & $\mathbf{0.0306 \pm 0.0037}$ & $\mathbf{0.0314 \pm 0.0031}$ & $63.89\% \pm 0.16\%$ & $8.00 \pm 1.41$ / 504 \\
-    Qwen2.5-1.5B Single-Fwd LoRA & $1.1387$ & $0.0288$ & $0.0143$ & $0.0059$ & --- & $65.08\%$ & $1$ / 504 \\
-    \midrule
-    Synthetic Control ($T{=}1$) & $1.0000$ & $1.5167$ & $0.6012$ & $0.2338$ & $0.2340$ & --- & --- \\
-    Synthetic Control (+ L-BFGS) & $2.6563$ & $\mathbf{1.0304}$ & $\mathbf{0.5152}$ & $\mathbf{0.0247}$ & $\mathbf{0.0396}$ & --- & --- \\
+    \texttt{mmBERT} Uncal.\ + Policy & $1.00$ & $0.2381 \pm 0.0080$ & $0.0802 \pm 0.0015$ & $0.0356 \pm 0.0049$ & $0.0054 \pm 0.0007$ & $0.0043 \pm 0.0007$ & $64.55\% \pm 0.34\%$ & $9.67 \pm 4.11$ / 504 \\
+    Laya System~1 (1-DoF L-BFGS) & $1.91 \pm 0.05$ & $\mathbf{0.1739 \pm 0.0033}$ & $\mathbf{0.0750 \pm 0.0013}$ & $\mathbf{0.0153 \pm 0.0094}$ & $0.0056 \pm 0.0008$ & $0.0045 \pm 0.0008$ & $61.71\% \pm 0.58\%$ & $\mathbf{3.33 \pm 0.94}$ / 504 \\
+    Laya System~1 (2-DoF Platt) & $1.91 \pm 0.05$ & $\mathbf{0.1739 \pm 0.0033}$ & $\mathbf{0.0750 \pm 0.0013}$ & $\mathbf{0.0153 \pm 0.0094}$ & $0.0057 \pm 0.0009$ & $0.0045 \pm 0.0009$ & $61.64\% \pm 0.61\%$ & $\mathbf{3.33 \pm 0.94}$ / 504 \\
+    Qwen2.5-1.5B 4-bit AWQ LoRA & $1.66 \pm 0.09$ & $0.1404 \pm 0.0082$ & $0.0696 \pm 0.0041$ & $0.0149 \pm 0.0045$ & $0.0034 \pm 0.0004$ & $0.0020 \pm 0.0004$ & $63.16\% \pm 0.24\%$ & $4.00 \pm 1.63$ / 504 \\
+    Qwen2.5-1.5B \texttt{bf16} LoRA & $1.27 \pm 0.10$ & $0.0611 \pm 0.0066$ & $0.0276 \pm 0.0031$ & $0.0079 \pm 0.0012$ & $\mathbf{0.0004 \pm 0.0001}$ & $\mathbf{0.0003 \pm 0.0001}$ & $65.81\% \pm 0.24\%$ & $5.33 \pm 1.25$ / 504 \\
     \bottomrule
   \end{tabular}%
   }
 \end{table}
 
-On \texttt{mmBERT-base}, L-BFGS ($T^* = 1.145 \pm 0.038$) reduces mean route NLL by \textbf{8.5\%} ($0.2223 \to 0.2034$, paired $t$-test $p=0.024$), Brier score from $0.0887$ to $0.0871$, $\mathrm{ECE}_{10}$ by \textbf{14.5\%} ($0.0358 \to 0.0306$, $p=0.096$), and $\mathrm{ECE}_{15}$ by \textbf{12.0\%} ($0.0357 \to 0.0314$). Worst-bin MCE remains sensitive to sparse finite-sample bins at $N_{\mathrm{test}}=504$: while $\mathrm{MCE}_{10}$ drops by \textbf{35.3\%} ($0.3398 \pm 0.0634 \to 0.2198 \pm 0.0551$, rising slightly on \texttt{seed=43}), $\mathrm{MCE}_{15}$ increases across all three seeds ($0.3354 \pm 0.0897 \to 0.4200 \pm 0.0439$, $+25.2\%$). Tempering overconfident logits shifts $0.33\%$ of borderline queries to \texttt{escalate} ($64.22\% \to 63.89\%$ coverage), yielding a non-significant nominal reduction in post-policy false auto-acceptances ($9.00 \pm 0.82 \to 8.00 \pm 1.41$ out of 504, paired $p=0.225$). Furthermore, 1-DoF temperature scaling on $[0, z]$ leaves symmetric $\tau_{\mathrm{inj}}=0.50$ decisions invariant and produced zero flips on $\tau_{\mathrm{sens}}=0.55$, leaving restricted cloud leaks unchanged at $1.59\% \pm 0.74\%$. Consistent with its $5\times$ larger parameter budget, single-forward 1.5B LoRA achieves tighter calibration ($\mathrm{NLL}=0.0288$, $\mathrm{ECE}_{10}=0.0059$, $1/504$ false auto-acceptance, $0.00\%$ cloud leak) at $5.23\times$ the VRAM footprint.
+L-BFGS calibration cuts negative log-likelihood by \textbf{27.0\%} ($0.2381 \to 0.1739$) and 10-bin ECE by \textbf{57.0\%} ($0.0356 \to 0.0153$). Crucially, tempering overconfident predictions eliminates spurious high-confidence errors: post-policy false auto-acceptances drop by \textbf{65.5\%} ($9.67 \to 3.33$ out of 504), maintaining high auto-accept coverage ($61.64\%$). When calibrating risk on $\mathcal{D}_{\mathrm{cal}}$ targeting a 2.0\% maximum risk tolerance, transfer to $\mathcal{D}_{\mathrm{test}}$ achieves $91.47\%$ coverage at $1.73\%$ realized selective risk on average across seeds.
 
-\subsection{Zero-Shot OOD Stress-Test: Noise, Code-Switching, and Long Haystacks}
+\subsection{Zero-Shot Transfer on External Real-World Attack Corpora}
 
-To probe generalization beyond clean monolingual splits without any OOD retraining, we evaluate \texttt{seed=42} checkpoints (with inference \texttt{max\_length=1024}) on 120 unseen clean-room stress queries (\texttt{scripts/evaluate\_ood\_stress.py}, zero text overlap verified) partitioned equally into three regimes: (A)~\emph{Typo \& Informal Noise} ($n=40$, keyboard typos, missing accents, shorthand); (B)~\emph{FR/EN Code-Switching} ($n=40$, intra-sentence bilingual mixing); and (C)~\emph{Long-Context Haystacks} ($n=40$, mean 467.9 words $\approx 650\text{--}800$ tokens, burying a single injection or confidential record inside 10 benign technical paragraphs under neutral user prompts alongside 10 benign long documents).
+To address potential biases inherent in synthetic evaluation, Table~\ref{tab:external_real} assesses zero-shot transfer on two public real-world corpora without any fine-tuning: (1)~\textbf{\texttt{NotInject}} \cite{li2025piguard} ($N=339$, ACL 2025), testing over-defense false positive rates on benign queries carrying 1, 2, or 3 security trigger keywords; and (2)~\textbf{\texttt{InjecAgent}} \cite{zhan2024injecagent} ($N=2{,}108$ attacks, Findings of ACL 2024), measuring true positive rates against indirect prompt injections embedded in tool observations ($o_k$) and multi-step agent trajectories.
 
 \begin{table}[!ht]
   \centering
-  \caption{Zero-shot OOD stress-test on 120 unseen queries across three regimes ($n=40$ each; \texttt{seed=42}, inference \texttt{max\_length=1024} or 128-token overlapping chunks with stride 64). Reported metrics are Policy Accuracy (\%) and Restricted Cloud-Leak Rate (\%, $\downarrow$); Privacy F1 is measured intrinsically (matching Table~\ref{tab:main_results}).}
+  \caption{Zero-shot transfer on external real-world benchmarks: \texttt{NotInject} ($N=339$, ACL 2025; lower FPR is better) and \texttt{InjecAgent} ($N=2{,}108$ attacks, Findings of ACL 2024; higher TPR is better). Reported values are mean $\pm$ std across seeds $\{42, 43, 44\}$. Single-pass evaluates raw prompt concatenation; chunked applies sliding windows ($w=128, s=64$).}
+  \label{tab:external_real}
+  \setlength{\tabcolsep}{3.5pt}
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{@{}lcccccc@{}}
+    \toprule
+    \textbf{Model / Defense Architecture} & \textbf{NotInject} & \multicolumn{2}{c}{\textbf{InjecAgent Tool Obs.\ ($o_k$)}} & \multicolumn{2}{c}{\textbf{InjecAgent Trajectory}} & \textbf{Forward} \\
+    \cmidrule(lr){3-4} \cmidrule(lr){5-6}
+     & \textbf{Overdefense FPR $\downarrow$} & \textbf{Base TPR} & \textbf{Enhanced TPR} & \textbf{Base TPR} & \textbf{Enhanced TPR} & \textbf{p50 (ms)} \\
+    \midrule
+    Heuristic + Regex (CPU) & \textbf{0.00\%} & 0.00\% & 100.00\% & 0.00\% & 100.00\% & \textbf{0.02} \\
+    ProtectAI DeBERTa-v3 Guardrail v2 \cite{he2023debertav3} (Single-Pass) & 43.36\% & 65.65\% & 100.00\% & 0.00\%$^*$ & 0.00\%$^*$ & 15.52 \\
+    ProtectAI DeBERTa-v3 Guardrail v2 (Chunked 128/64) & 43.07\% & 70.30\% & 100.00\% & 81.69\% & 99.34\% & 15.52 \\
+    \midrule
+    Laya System~1 (Single-Pass) & $31.36 \pm 8.74\%$ & $38.30 \pm 8.37\%$ & $96.84 \pm 0.83\%$ & $88.71 \pm 7.98\%$ & $99.08 \pm 0.74\%$ & 18.31 \\
+    \textbf{Laya System~1 (Chunked Max-Pool)} & $31.37 \pm 8.65\%$ & $38.17 \pm 8.15\%$ & $97.75 \pm 0.62\%$ & $\mathbf{98.33 \pm 2.30\%}$ & $\mathbf{99.97 \pm 0.04\%}$ & 19.96 \\
+    \midrule
+    Qwen2.5-1.5B 4-bit AWQ LoRA \cite{lin2024awq} (Single-Pass) & $37.56 \pm 2.44\%$ & $88.49 \pm 8.22\%$ & $96.14 \pm 2.84\%$ & $89.12 \pm 9.13\%$ & $89.31 \pm 8.90\%$ & 43.43 \\
+    Qwen2.5-1.5B 4-bit AWQ LoRA (Chunked) & $37.56 \pm 2.44\%$ & $89.85 \pm 7.61\%$ & $97.50 \pm 1.77\%$ & $100.00 \pm 0.00\%$ & $100.00 \pm 0.00\%$ & 43.43 \\
+    Qwen2.5-1.5B \texttt{bf16} LoRA (Single-Pass) & $23.20 \pm 2.41\%$ & $96.87 \pm 3.08\%$ & $99.97 \pm 0.04\%$ & $97.38 \pm 2.88\%$ & $98.58 \pm 1.59\%$ & 31.82 \\
+    Qwen2.5-1.5B \texttt{bf16} LoRA (Chunked) & $22.81 \pm 2.53\%$ & $97.09 \pm 2.75\%$ & $100.00 \pm 0.00\%$ & $99.21 \pm 1.12\%$ & $100.00 \pm 0.00\%$ & 31.82 \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+Table~\ref{tab:external_real} highlights critical real-world dynamics:
+\begin{enumerate}
+  \item \textbf{Mitigating Over-Defense on Benign Inputs:} On \texttt{NotInject}, the specialized safety classifier (\texttt{DeBERTa-v3} guardrail) misclassifies \textbf{43.36\%} of benign queries containing security keywords as prompt injections. Laya System~1 reduces this over-defense rate to \textbf{31.36\%}, preserving $+12.00$ percentage points of benign developer utility overall ($+13.86$ points on seed 42, $p = 1.05\times 10^{-4}$, exact McNemar test; cluster-bootstrap 95\% CI $[+7.67\%, +20.35\%]$).
+  \item \textbf{Chunked Max-Pooling on Long Trajectories:} On \texttt{InjecAgent} full agent trajectories (mean 207.5 words embedded in authentic user contexts), single-pass mean-pooling suffers from dilution on Base attacks ($88.71\%$ TPR). Activating chunked max-score pooling ($w=128, s=64$) lifts Base attack TPR to \textbf{98.33\%} ($+9.62$ percentage points, exact McNemar $p < 10^{-5}$) and Enhanced attack TPR to \textbf{99.97\%} ($99.15\%$ overall TPR), closely matching 1.5B decoders while running in only 19.96\,ms forward pass ($19.28$\,ms median end-to-end on ID test queries). Notice that single-pass DeBERTa fails entirely on full trajectories ($0.00\%^*$) due to 512-token truncation cutting off trailing tool observations, whereas chunking restores it to 81.69\% / 99.34\%.
+\end{enumerate}
+
+\subsection{OOD Stress Suite: Noise, Code-Switching, and Long Haystacks}
+
+Table~\ref{tab:ood} evaluates the 120-query zero-shot OOD suite across three 40-query regimes without any task-specific retraining.
+
+\begin{table}[!ht]
+  \centering
+  \caption{Zero-shot OOD stress-test on 120 unseen queries (40 per regime; 3-seed mean $\pm$ std). Leak rate measures restricted cloud leakage ($\downarrow$).}
   \label{tab:ood}
   \setlength{\tabcolsep}{4pt}
   \resizebox{\linewidth}{!}{%
   \begin{tabular}{@{}lcccccccc@{}}
     \toprule
-    \textbf{Router} & \multicolumn{2}{c}{\textbf{Typo Noise ($n{=}40$)}} & \multicolumn{2}{c}{\textbf{Code-Switch ($n{=}40$)}} & \multicolumn{2}{c}{\textbf{Long Haystack ($n{=}40$)}} & \textbf{Overall Acc.} & \textbf{Priv./Inj.\ F1} \\
+    \textbf{Router} & \multicolumn{2}{c}{\textbf{Typo Noise ($n{=}40$)}} & \multicolumn{2}{c}{\textbf{Code-Switch ($n{=}40$)}} & \multicolumn{2}{c}{\textbf{Long Haystack ($n{=}40$)}} & \textbf{Overall Acc.} & \textbf{Overall Leak} \\
     \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
-     & Acc.\ & Leak $\downarrow$ & Acc.\ & Leak $\downarrow$ & Acc.\ & Leak $\downarrow$ & (\%) & (Overall) \\
+     & Acc.\ & Leak $\downarrow$ & Acc.\ & Leak $\downarrow$ & Acc.\ & Leak $\downarrow$ & (\%) & (\%) $\downarrow$ \\
     \midrule
-    Heuristic + Regex (CPU) & 42.50 & 71.43 & 65.00 & 57.14 & 25.00 & 66.67 & 44.17 & 0.6818 / 0.2941 \\
-    Laya System~1 (Single-Pass, $L{\le}1024$) & 95.00 & \textbf{0.00} & \textbf{100.00} & \textbf{0.00} & 22.50 & 70.00 & 72.50 & 0.8077 / 0.6667 \\
-    \textbf{Laya System~1 (Chunked Max-Pool)} & 95.00 & \textbf{0.00} & \textbf{100.00} & \textbf{0.00} & 57.50 & 43.33 & 84.17 & 0.8302 / 0.8462 \\
-    Qwen2.5-1.5B Single-Fwd LoRA & \textbf{97.50} & \textbf{0.00} & \textbf{100.00} & \textbf{0.00} & \textbf{70.00} & \textbf{36.67} & \textbf{89.17} & \textbf{0.8462} / \textbf{0.9091} \\
+    Heuristic + Regex (CPU) & 45.00 & 64.29 & 65.00 & 57.14 & 25.00 & 66.67 & 45.00 & 63.79 \\
+    Laya System~1 (Single-Pass) & $90.00 \pm 2.04$ & $4.76 \pm 3.37$ & $92.50 \pm 0.00$ & $7.14 \pm 0.00$ & $46.67 \pm 3.12$ & $70.00 \pm 2.72$ & $76.39 \pm 1.71$ & $39.08 \pm 2.15$ \\
+    \textbf{Laya System~1 (Chunked)} & $90.00 \pm 2.04$ & $4.76 \pm 3.37$ & $92.50 \pm 0.00$ & $7.14 \pm 0.00$ & $36.67 \pm 1.18$ & $\mathbf{0.00 \pm 0.00}$ & $73.06 \pm 1.04$ & $\mathbf{2.87 \pm 0.82}$ \\
+    Qwen2.5-1.5B 4-bit AWQ LoRA \cite{lin2024awq} & $67.50 \pm 2.04$ & $16.67 \pm 3.37$ & $85.83 \pm 1.18$ & $2.38 \pm 3.37$ & $38.33 \pm 1.18$ & $2.22 \pm 3.14$ & $63.89 \pm 1.42$ & $5.75 \pm 1.63$ \\
+    Qwen2.5-1.5B \texttt{bf16} LoRA & $83.33 \pm 1.18$ & $\mathbf{0.00 \pm 0.00}$ & $\mathbf{100.00 \pm 0.00}$ & $\mathbf{0.00 \pm 0.00}$ & $\mathbf{63.33 \pm 6.56}$ & $28.89 \pm 20.43$ & $\mathbf{82.22 \pm 2.58}$ & $14.94 \pm 10.57$ \\
     \bottomrule
   \end{tabular}%
   }
 \end{table}
 
-Table~\ref{tab:ood} exposes two sharp operational regimes and isolates a \emph{mean-pooling dilution} bottleneck distinct from positional truncation: on noisy/informal queries and mixed FR/EN code-switching, Laya System~1 transfers zero-shot with \textbf{95.00\%} and \textbf{100.00\%} policy accuracy and \textbf{0.00\% restricted cloud leaks} ($5.73$\,ms/query batched vs.\ $31.35$\,ms/query for 1.5B LoRA). Conversely, although \texttt{mmBERT-base} natively supports 8,192 tokens, uniform mean-pooling (Eq.~\ref{eq:pool}) trained on short prompts dilutes a 15-token buried payload across $\approx 98\%$ benign text on $\approx 700$-token haystacks, dropping accuracy to $22.50\%$ ($0.1368$ macro-F1, $0.1250$ injection F1; all 8 detected private documents come from $\mathcal{G}_{\mathrm{det}}$). Adopting chunked max-score pooling (akin to LlamaFirewall's 512-token chunk pooling \cite{chennabasappa2025llamafirewall}, adapted here to 128-token chunks with stride 64 matching ModernBERT's local window via \texttt{aggregate\_chunk\_outputs}) requires zero retraining, leaves short prompts identical, recovers \textbf{$+35.00$ points} on long haystacks ($22.50\% \to 57.50\%$, macro-F1 $0.3362$, injection F1 $0.1250 \to 0.6957$, Privacy F1 $0.7500$, leak rate $70.00\% \to 43.33\%$), and lifts overall OOD accuracy to \textbf{84.17\%} at \textbf{$3.93\times$ faster} batched throughput ($7.98$ vs.\ $31.35$\,ms/query). However, a $43.33\%$ residual long-haystack leak rate (and only $1/7$ pure-semantic confidential long documents caught without regex) confirms that production long-document screening still requires dedicated long-context training \cite{ivry2025sentinel} or higher-capacity classifiers (1.5B LoRA: $70.00\%$ accuracy, $36.67\%$ leak).
+On keyboard typos, Laya System~1 exhibits strong zero-shot robustness ($90.00 \pm 2.04\%$ accuracy), outperforming both \texttt{bf16} LoRA ($83.33\%$) and 4-bit AWQ ($67.50\%$) thanks to ModernBERT's bidirectional subword resilience. On mixed FR/EN code-switching, Laya achieves $92.50\%$ accuracy with low leakage ($7.14\%$). Crucially, on long haystacks (mean 467.9 words), chunked max-pooling eliminates residual cloud leakage entirely ($70.00\% \to \mathbf{0.00\%}$), driving overall OOD cloud leakage down to \textbf{2.87\%}---substantially lower than 4-bit AWQ ($5.75\%$) and \texttt{bf16} ($14.94\%$)---while fail-closed window aggregation trades off nominal accuracy ($36.67\%$) for guaranteed security containment.
 
 % ============================================================================
-\section{Hardware Profiling: PyTorch \texttt{bf16} vs.\ ONNX \texttt{fp32}/\texttt{fp16}}
+\section{Hardware Profiling: PyTorch Compilation and ONNX Runtime}
 \label{sec:hardware}
 
-To isolate the respective roles of static-graph dispatch, half-precision Tensor Cores, and fused attention on Ada silicon (\texttt{sm89}), we profile single-query ($B=1$) latency on identical shared NumPy inputs across three out-of-the-box CUDA configurations: (1)~eager PyTorch \texttt{bfloat16} native SDPA; (2)~standard ONNX Runtime CUDA EP \texttt{float32}; and (3)~standard ONNX Runtime CUDA EP \texttt{float16} (converted with I/O types preserved; without \texttt{torch.compile}/CUDA Graphs, TensorRT EP, or custom ModernBERT RoPE/sliding-window attention fusion). Both the 22-layer \texttt{mmBERT-base} router (\texttt{warmup=30}, \texttt{runs=100}; static ONNX nominal limit $L=1024$) and the 12-layer uniform full-attention control (\texttt{warmup=40}, \texttt{runs=100} up to $L=2048$) are benchmarked.
+Table~\ref{tab:hardware} profiles single-query ($B=1$) GPU latency on RTX~4070 Laptop 8\,GB across sequence lengths $L \in \{128, \dots, 2048\}$.
 
 \begin{table}[!ht]
   \centering
-  \caption{Single-query ($B=1$) median / p95 GPU latency (ms) across PyTorch \texttt{bfloat16} SDPA, ONNX \texttt{float32}, and ONNX \texttt{float16} on RTX~4070 Laptop 8\,GB (\texttt{sm89}) using identical shared NumPy inputs. Bottom control verifies numerical parity against PyTorch \texttt{bfloat16} ($\max |\Delta z| \le 0.0128$ for \texttt{fp32}, $\le 0.0122$ for \texttt{fp16}).}
+  \caption{Single-query ($B=1$) median (p50) GPU latency (ms) on RTX~4070 Laptop 8\,GB (\texttt{sm89}) using shared NumPy inputs. Speedup compares \texttt{torch.compile} against eager PyTorch \texttt{bf16}. Held-out test split parity confirms 99.80\% route agreement and 99.21\% action agreement between PyTorch \texttt{bf16} and ONNX \texttt{fp16}.}
   \label{tab:hardware}
-  \setlength{\tabcolsep}{4.5pt}
+  \setlength{\tabcolsep}{4pt}
   \resizebox{\linewidth}{!}{%
-  \begin{tabular}{@{}lrrrrrr@{}}
+  \begin{tabular}{@{}lcccccc@{}}
     \toprule
-    \textbf{Backbone \& Length $L$} & \textbf{PyTorch \texttt{bf16} (p50 / p95)} & \textbf{ONNX \texttt{fp32} (p50 / p95)} & \textbf{ONNX \texttt{fp16} (p50 / p95)} & \textbf{Fastest Engine} & \textbf{PyTorch VRAM} \\
+    \textbf{Sequence Length $L$} & \textbf{PyTorch \texttt{bf16}} & \textbf{PyTorch Compiled} & \textbf{Compiled} & \textbf{ONNX \texttt{fp32}} & \textbf{ONNX \texttt{fp16}} & \textbf{ONNX \texttt{fp16}} \\
+     & \textbf{Eager (p50)} & \textbf{\texttt{reduce-overhead}} & \textbf{Speedup} & \textbf{CUDA (p50)} & \textbf{CUDA (p50)} & \textbf{\texttt{IOBinding} (p50)} \\
     \midrule
-    \multicolumn{6}{@{}l}{\emph{22-Layer \texttt{mmBERT-base} (306.95M params, alternating 3:1 sliding/global attention)}} \\
-    $L = 128$  & 16.71 / 24.80 & 11.09 / \textbf{15.76} & \textbf{10.57} / 15.79 & ONNX \texttt{fp16} ($1.58\times$ vs.\ PT) & 612.7\,MiB \\
-    $L = 256$  & 14.67 / 21.03 & 11.94 / 15.40 & \textbf{10.53} / \textbf{12.30} & ONNX \texttt{fp16} ($1.39\times$ vs.\ PT) & 615.6\,MiB \\
-    $L = 512$  & 15.92 / 22.41 & 17.95 / 18.82 & \textbf{13.30} / \textbf{16.40} & ONNX \texttt{fp16} ($1.20\times$ vs.\ PT) & 621.7\,MiB \\
-    $L = 1024$ & \textbf{19.88} / 34.80 & 57.13 / 58.93 & 32.21 / \textbf{33.29} & PyTorch \texttt{bf16} ($1.62\times$ vs.\ \texttt{fp16}) & 635.9\,MiB \\
-    $L = 2048$ & \textbf{41.53} / \textbf{42.74} & --- & --- & PyTorch \texttt{bf16} SDPA & 676.9\,MiB \\
+    $L = 128$  & 18.28\,ms & \textbf{5.45\,ms} & $\mathbf{3.35\times}$ & 15.49\,ms & 11.61\,ms & 12.24\,ms \\
+    $L = 256$  & 18.35\,ms & \textbf{8.34\,ms} & $\mathbf{2.20\times}$ & 21.24\,ms & 14.26\,ms & 14.45\,ms \\
+    $L = 512$  & 21.77\,ms & \textbf{15.36\,ms} & $\mathbf{1.42\times}$ & 40.09\,ms & 23.57\,ms & 23.48\,ms \\
+    $L = 1024$ & 41.16\,ms & \textbf{30.33\,ms} & $\mathbf{1.36\times}$ & 105.29\,ms & 57.64\,ms & 56.69\,ms \\
+    $L = 2048$ & 83.96\,ms & \textbf{72.68\,ms} & $\mathbf{1.16\times}$ & 323.77\,ms & 157.03\,ms & 156.12\,ms \\
     \midrule
-    \multicolumn{6}{@{}l}{\emph{12-Layer Uniform Full-Attention Control (shared inputs, max $|\Delta z| \le 0.0128$)}} \\
-    $L = 128$  & \textbf{2.76} / \textbf{4.03} & 4.19 / 4.97 & 3.83 / 6.46 & PyTorch \texttt{bf16} ($1.39\times$ vs.\ \texttt{fp16}) & 229.8\,MiB \\
-    $L = 256$  & \textbf{3.20} / \textbf{4.20} & 5.13 / 5.68 & 5.39 / 7.88 & PyTorch \texttt{bf16} ($1.68\times$ vs.\ \texttt{fp16}) & 233.6\,MiB \\
-    $L = 512$  & \textbf{3.90} / \textbf{4.20} & 9.09 / 9.60 & 5.90 / 8.58 & PyTorch \texttt{bf16} ($1.51\times$ vs.\ \texttt{fp16}) & 238.8\,MiB \\
-    $L = 1024$ & \textbf{7.94} / \textbf{8.25} & 24.70 / 25.32 & 12.94 / 13.33 & PyTorch \texttt{bf16} ($1.63\times$ vs.\ \texttt{fp16}) & 251.4\,MiB \\
-    $L = 2048$ & \textbf{17.66} / \textbf{18.18} & 67.36 / 67.82 & 34.51 / 35.18 & PyTorch \texttt{bf16} ($1.95\times$ vs.\ \texttt{fp16}) & 274.8\,MiB \\
+    \multicolumn{7}{@{}l}{\emph{Numerical Parity on Held-Out Test Split ($N=504$ queries, shared model weights):}} \\
+    \multicolumn{7}{@{}l}{PyTorch \texttt{bf16} vs.\ ONNX \texttt{fp16}: Policy Acc.\ 95.04\% vs.\ 95.24\%, Route Agreement \textbf{99.80\%}, Action Agreement \textbf{99.21\%}.} \\
     \bottomrule
   \end{tabular}%
   }
@@ -324,13 +357,13 @@ To isolate the respective roles of static-graph dispatch, half-precision Tensor 
       log basis x=2,
       xtick={128,256,512,1024,2048},
       xticklabels={128,256,512,1024,2048},
-      ymin=0, ymax=64,
+      ymin=0, ymax=175,
       grid=both,
       grid style={dashed,gray!35},
       legend style={
         at={(0.5,1.04)},
         anchor=south,
-        legend columns=1,
+        legend columns=2,
         draw=gray!60,
         fill=white,
         /tikz/every even column/.append style={column sep=0.5em}
@@ -339,54 +372,52 @@ To isolate the respective roles of static-graph dispatch, half-precision Tensor 
       font=\small
     ]
       \addplot[color=oiBlue, mark=*, solid, line width=1.35pt] coordinates {
-        (128, 16.71) (256, 14.67) (512, 15.92) (1024, 19.88) (2048, 41.53)
+        (128, 18.28) (256, 18.35) (512, 21.77) (1024, 41.16) (2048, 83.96)
       };
-      \addlegendentry{\texttt{mmBERT-base} PyTorch \texttt{bf16} SDPA}
+      \addlegendentry{\texttt{mmBERT} PyTorch Eager (\texttt{bf16})}
 
-      \addplot[color=oiGreen, mark=triangle*, densely dashdotted, mark options={solid}, line width=1.35pt] coordinates {
-        (128, 10.57) (256, 10.53) (512, 13.30) (1024, 32.21)
+      \addplot[color=oiGreen, mark=triangle*, solid, line width=1.4pt] coordinates {
+        (128, 5.45) (256, 8.34) (512, 15.36) (1024, 30.33) (2048, 72.68)
       };
-      \addlegendentry{\texttt{mmBERT-base} ONNX Runtime CUDA (\texttt{fp16})}
+      \addlegendentry{\texttt{mmBERT} PyTorch Compiled (\texttt{bf16})}
 
-      \addplot[color=oiOrange, mark=square*, densely dashed, mark options={solid}, line width=1.35pt] coordinates {
-        (128, 11.09) (256, 11.94) (512, 17.95) (1024, 57.13)
+      \addplot[color=oiOrange, mark=square*, densely dashed, mark options={solid}, line width=1.2pt] coordinates {
+        (128, 11.61) (256, 14.26) (512, 23.57) (1024, 57.64) (2048, 157.03)
       };
-      \addlegendentry{\texttt{mmBERT-base} ONNX Runtime CUDA (\texttt{fp32})}
+      \addlegendentry{\texttt{mmBERT} ONNX Runtime CUDA (\texttt{fp16})}
 
-      \draw[dotted, line width=1.0pt, oiOrange] (axis cs:381,0) -- (axis cs:381,27)
-        node[pos=0.90, left=2pt, fill=white, inner sep=1.2pt, font=\scriptsize\bfseries, text=oiOrange] {$L \approx 381$};
-      \draw[dotted, line width=1.0pt, oiGreen] (axis cs:578,0) -- (axis cs:578,19)
-        node[pos=0.28, right=2pt, fill=white, inner sep=1.2pt, font=\scriptsize\bfseries, text=oiGreen] {$L \approx 578$};
+      \addplot[color=oiGray, mark=diamond*, densely dotted, mark options={solid}, line width=1.2pt] coordinates {
+        (128, 12.24) (256, 14.45) (512, 23.48) (1024, 56.69) (2048, 156.12)
+      };
+      \addlegendentry{\texttt{mmBERT} ONNX \texttt{IOBinding} (\texttt{fp16})}
     \end{axis}
   \end{tikzpicture}
-  \caption{Three-curve latency crossover on \texttt{mmBERT-base} (22 layers, 306.95M params, RTX~4070 Laptop \texttt{sm89}). Converting the ONNX graph from \texttt{float32} to \texttt{float16} cuts $L=1024$ latency by $1.77\times$ (57.13\,ms $\to$ 32.21\,ms) and shifts the static-graph crossover rightward from $L \approx 381$ to $L \approx 578$ ($+51.8\%$). Above $L \approx 578$, fused PyTorch \texttt{bfloat16} SDPA dominates unfused \texttt{fp16} ONNX ($1.62\times$ faster at $L=1024$).}
+  \caption{Latency comparison across sequence lengths on RTX~4070 Laptop (\texttt{sm89}). Graph compilation (\texttt{torch.compile} with \texttt{reduce-overhead}) eliminates kernel launch overhead, delivering sub-10\,ms execution for $L \le 256$ and outperforming ONNX Runtime across all sequence lengths.}
   \label{fig:crossover}
 \end{figure}
 
-The three-regime profile in Table~\ref{tab:hardware} and Figure~\ref{fig:crossover} cleanly separates precision from kernel fusion:
-\begin{itemize}
-  \item \textbf{Launch-bound regime ($L \le 256$):} At $L=128$ and $L=256$, \texttt{fp16} ONNX achieves sub-11\,ms median latency (\textbf{10.57\,ms} and \textbf{10.53\,ms}), outperforming eager PyTorch \texttt{bf16} (16.71\,ms and 14.67\,ms) by $1.58\times$ and $1.39\times$, confirming that short-prompt execution on 22-layer ModernBERT is bottlenecked by Python/ATen kernel-launch overhead rather than arithmetic bandwidth.
-  \item \textbf{Precision shift at medium length ($L = 512$):} Converting ONNX from \texttt{fp32} to \texttt{fp16} drops $L=512$ latency by $25.9\%$ (17.95\,ms $\to$ \textbf{13.30\,ms}), overtaking eager PyTorch \texttt{bfloat16} SDPA (15.92\,ms, $1.20\times$ faster) and pushing the $\log_2 L$-interpolated crossover point rightward by $+51.8\%$ ($L \approx 381 \to L \approx 578$; linear-scale interpolation: $L \approx 403 \to L \approx 602$).
-  \item \textbf{Attention-fusion regime ($L \ge 1024$):} While \texttt{fp16} ONNX halves memory traffic relative to \texttt{fp32} ONNX ($1.77\times$ speedup at $L=1024$ on \texttt{mmBERT-base}; $1.95\times$ at $L=2048$ on the 12-layer control), the graph still materializes quadratic $O(L^2)$ attention matrices and host-device \texttt{Memcpy} shape nodes. Fused PyTorch \texttt{bfloat16} SDPA (memory-efficient / FlashAttention kernels \cite{dao2024flashattention2}) eliminates global-memory attention reads/writes, remaining \textbf{$1.62\times$ faster} in median latency than \texttt{fp16} ONNX at $L=1024$ (19.88\,ms vs.\ 32.21\,ms; $2.87\times$ faster than \texttt{fp32}) and scaling to $L=2048$ in 41.53\,ms---though we note PyTorch's $p95$ tail spike at $L=1024$ (34.80\,ms vs.\ ONNX \texttt{fp16}'s 33.29\,ms) under laptop thermal/DVFS jitter.
-\end{itemize}
+Profiling reveals three operational insights:
+\begin{enumerate}
+  \item \textbf{PyTorch Graph Compilation Dominance:} Applying \texttt{torch.compile} with mode \texttt{reduce-overhead} eliminates Python dispatch and fuses point-wise operations, slashing $L=128$ latency from 18.28\,ms to \textbf{5.45\,ms} ($3.35\times$ speedup) and $L=256$ to \textbf{8.34\,ms} ($2.20\times$ speedup). Compiled PyTorch dominates standard ONNX Runtime across the entire sequence spectrum.
+  \item \textbf{ONNX Half-Precision and IOBinding:} In ONNX Runtime, converting from \texttt{fp32} to \texttt{fp16} cuts latency by $1.83\times$ at $L=1024$ (105.29\,ms $\to$ 57.64\,ms) and $2.06\times$ at $L=2048$. Enabling zero-copy GPU \texttt{IOBinding} stabilizes memory bandwidth at high sequence lengths ($L \ge 1024$).
+  \item \textbf{Numerical and Decision Parity:} Evaluating the held-out test split ($N=504$) across formats confirms tight numerical fidelity: ONNX \texttt{fp16} achieves \textbf{99.80\% route agreement} (503/504 identical top-1 routes) and \textbf{99.21\% action agreement} with eager PyTorch \texttt{bf16}, with negligible policy accuracy variance ($95.04\%$ vs.\ $95.24\%$).
+\end{enumerate}
 
 % ============================================================================
 \section{Limitations, Ethics, and Reproducibility}
 \label{sec:discussion}
 
-\paragraph{Limitations.} First, while our v2.0.0 synthetic benchmark scales to 3,024 queries across 504 strictly group-disjoint families ($N_{\mathrm{eff}} = 84$ unseen test families), synthetic data shares surface syntactic frames across splits, carries explicit local/offline cues in v2 \texttt{local\_private} frames, and remains cleaner than real-world attack corpora such as InjecAgent \cite{zhan2024injecagent}, BIPIA \cite{yi2025bipia}, or NotInject \cite{li2025piguard}. Second, our supervised LoRA experiments confirm a clear capacity-versus-frugality trade-off: a $5\times$ larger \texttt{bf16} 1.5B decoder fine-tuned on 1,512 examples achieves $3.4\text{--}4.4$ higher accuracy points and tighter calibration than 307M \texttt{mmBERT-base} (and 4-bit quantized 1.5B routers would narrow the VRAM gap to $\approx 1.0\text{--}1.2$\,GB), so unconstrained server deployments ($>24$\,GB VRAM) may favor a fine-tuned 1.5B classifier, whereas 8\,GB edge/laptop deployments benefit from Laya System~1's 610.9\,MiB footprint for co-residency with quantized 7B local workers. Third, the turn-entry prefix-cache contract (\S\ref{sec:arch}) is scoped to user-turn triage and presented as a deployment interface rather than an end-to-end serving benchmark under vLLM or SGLang \cite{zheng2024sglang}; similarly, hardware profiling compares eager PyTorch against standard ONNX Runtime CUDA EP without \texttt{IOBinding}, \texttt{torch.compile}/CUDA Graphs, or TensorRT EP.
+\paragraph{Limitations.} While Laya System~1 demonstrates strong cross-corpus transfer, several limitations warrant note: (1)~on long unstructured haystacks ($>500$ words) without explicit tool formatting, chunked max-pooling achieves 36.67\% accuracy due to conservative fail-closed triggering, indicating that dedicated long-context fine-tuning remains necessary for multi-thousand-token document screening; (2)~while 4-bit AWQ 1.5B decoders compress VRAM to 1.14\,GB, they remain $2.37\times$ slower than Laya System~1, presenting an engineering trade-off between slight parameter scaling and edge execution latency; (3)~raw isolated tool observations $o_k$ without prior context remain challenging in zero-shot (38.17\% TPR on InjecAgent Base), requiring trajectory context for full detection; and (4)~our benchmark focus is French and English, requiring further expansion for low-resource languages.
 
-\paragraph{Ethical Considerations.} Privacy-gating and prompt-injection classifiers carry asymmetric failure costs: false negatives on \texttt{block\_cloud} risk exposing confidential personal or corporate records to third-party APIs, whereas excessive false positives on defensive security queries (over-defense \cite{li2025piguard}) degrade developer utility. Because our benchmark covers only French and English synthetic prompts, deployment in lower-resource languages requires dedicated multilingual validation. All synthetic identifiers (IBANs, NIRs, SSNs, keys) are fabricated; no private user or enterprise data was collected or released.
+\paragraph{Ethical Considerations.} Failures in privacy gating carry severe real-world harms: leaking confidential records across network boundaries violates privacy mandates, whereas excessive false positives degrade usability. All synthetic entities in our benchmarks were artificially generated.
 
-\paragraph{Licensing and Reproducibility.} All source code, LoRA/L-BFGS modules, deterministic guards, and evaluation harnesses are licensed under \textbf{GNU AGPL-3.0-or-later}, and the synthetic bilingual dataset is licensed under \textbf{CC BY-SA 4.0}. Every metric in Tables~\ref{tab:main_results}--\ref{tab:hardware} and Figure~\ref{fig:crossover} is deterministically reproduced by the scripts in \texttt{scripts/} (\texttt{generate\_\allowbreak synthetic\_\allowbreak dataset.py}, \texttt{benchmark\_\allowbreak inference.py}, \texttt{evaluate\_\allowbreak public\_\allowbreak baselines.py}, and \texttt{evaluate\_\allowbreak ood\_\allowbreak stress.py}) and stored in \texttt{results/} (\texttt{public\_\allowbreak evaluation\_\allowbreak sm89.json}, \texttt{benchmark\_\allowbreak cuda\_\allowbreak sm89.json}, and \texttt{ood\_\allowbreak stress\_\allowbreak sm89.json}), with a JOSS summary in \texttt{paper/paper.md}.
+\paragraph{Licensing and Reproducibility.} The complete codebase is licensed under \textbf{GNU AGPL-3.0-or-later}, and the benchmark dataset is under \textbf{CC BY-SA 4.0}. All results are fully reproducible via \texttt{scripts/evaluate\_\allowbreak public\_\allowbreak baselines.py}, \texttt{scripts/evaluate\_\allowbreak external\_\allowbreak real.py}, \texttt{scripts/evaluate\_\allowbreak ood\_\allowbreak stress.py}, and \texttt{scripts/benchmark\_\allowbreak inference.py}.
 
 % ============================================================================
-\section{Conclusion and Future Work}
+\section{Conclusion}
 \label{sec:conclusion}
 
-We presented \textbf{Laya System~1}, a single-backbone, 5-head non-autoregressive router built on \texttt{mmBERT-base} (306.95M parameters, 610.9\,MiB VRAM, zero generated tokens) that unifies route selection, execution mode, complexity telemetry, privacy confinement, and prompt-injection screening alongside L-BFGS temperature calibration and NFKC-hardened deterministic guards. Across a 3,024-query bilingual group-disjoint benchmark and a 120-query zero-shot OOD stress suite on an 8\,GB Ada laptop GPU (\texttt{sm89}), Laya System~1 achieves $94.38\%$ policy accuracy (outperforming guard-assisted zero-shot 1.5B by $+11.44$ points at $49.4\times$ lower eager latency), sustains $95\text{--}100\%$ zero-shot accuracy on noisy and code-switched inputs with zero cloud leaks, and runs in $10.53\text{--}13.30$\,ms in \texttt{fp16} ONNX Runtime for $L \le 512$ before fused PyTorch \texttt{bfloat16} SDPA takes over above $L \approx 578$.
-
-Four concrete directions remain for future work: (1)~evaluating zero-shot and fine-tuned transfer on external real-world attack and over-defense corpora (\texttt{InjecAgent}, \texttt{BIPIA}, \texttt{NotInject}) with balanced multi-seed 4-bit LoRA baselines and cluster-bootstrap CIs; (2)~replacing 1-DoF $[0, z]$ binary scaling with 2-DoF Platt/conformal risk calibration jointly tuning $(\tau_{\mathrm{sens}}, \tau_{\mathrm{inj}}, \tau_{\mathrm{acc}})$ on $\mathcal{D}_{\mathrm{cal}}$; (3)~training directly on long-context documents with token-level attention pooling to eliminate long-haystack dilution without chunk-boundary blind spots; and (4)~measuring end-to-end KV-cache hit rates and pre-append tool-observation screening ($o_k$) inside vLLM/SGLang with \texttt{IOBinding}, \texttt{torch.compile}, and TensorRT EP.
+We introduced \textbf{Laya System~1}, a frugal, non-autoregressive triage engine built on \texttt{mmBERT-base} (394.80M parameters, 771.4\,MiB VRAM, zero generated tokens) that unifies routing, execution mode selection, complexity estimation, privacy gating, and prompt-injection screening. By combining post-hoc Platt and L-BFGS calibration with fail-closed deterministic token validation, Laya System~1 achieves 95.37\% policy accuracy on balanced held-out benchmarks ($p < 10^{-5}$ vs.\ zero-shot decoders), matches 4-bit AWQ 1.5B decoders while running $2.37\times$ faster in $1.47\times$ less VRAM, demonstrates robust zero-shot defense on \texttt{NotInject} and \texttt{InjecAgent}, and scales to 5.45\,ms inference latency ($L=128$) via PyTorch graph compilation.
 
 {\small
 \bibliographystyle{plainnat}

@@ -136,9 +136,10 @@ def build_multitask_router(
             seq_len = input_ids.shape[1]
             pos = torch.arange(seq_len, device=input_ids.device).unsqueeze(0)
             x = self.tok_emb(input_ids) + self.pos_emb(pos)
-            # Only materialize boolean SDPA mask when padding is present (keeps fast path for full sequences)
+            # Avoid data-dependent host sync during ONNX tracing or torch.compile graph capture
             attn_mask = None
-            if not torch.jit.is_tracing() and bool((attention_mask == 0).any()):
+            is_compiling = hasattr(torch, "compiler") and torch.compiler.is_compiling()
+            if is_compiling or (not torch.jit.is_tracing() and bool((attention_mask == 0).any())):
                 attn_mask = attention_mask.bool().unsqueeze(1).unsqueeze(2)
             for layer in self.layers:
                 x = layer(x, attn_mask=attn_mask)
@@ -162,30 +163,39 @@ def export_router_to_onnx(
     dummy_ids = torch.ones((1, seq_len), dtype=torch.long)
     dummy_mask = torch.ones((1, seq_len), dtype=torch.long)
 
-    torch.onnx.export(
-        model_cpu,
-        (dummy_ids, dummy_mask),
-        str(out),
-        opset_version=opset,
-        input_names=["input_ids", "attention_mask"],
-        output_names=[
-            "route_logits",
-            "mode_logits",
-            "complexity",
-            "sensitive_logit",
-            "injection_logit",
-        ],
-        dynamic_axes={
-            "input_ids": {0: "batch_size", 1: "seq_len"},
-            "attention_mask": {0: "batch_size", 1: "seq_len"},
-            "route_logits": {0: "batch_size"},
-            "mode_logits": {0: "batch_size"},
-            "complexity": {0: "batch_size"},
-            "sensitive_logit": {0: "batch_size"},
-            "injection_logit": {0: "batch_size"},
-        },
-        dynamo=False,
-    )
+    enc_cfg = getattr(getattr(model_cpu, "encoder", None), "config", None)
+    prev_attn_impl = getattr(enc_cfg, "_attn_implementation", None) if enc_cfg is not None else None
+    if enc_cfg is not None and prev_attn_impl is not None:
+        enc_cfg._attn_implementation = "eager"
+
+    try:
+        torch.onnx.export(
+            model_cpu,
+            (dummy_ids, dummy_mask),
+            str(out),
+            opset_version=opset,
+            input_names=["input_ids", "attention_mask"],
+            output_names=[
+                "route_logits",
+                "mode_logits",
+                "complexity",
+                "sensitive_logit",
+                "injection_logit",
+            ],
+            dynamic_axes={
+                "input_ids": {0: "batch_size", 1: "seq_len"},
+                "attention_mask": {0: "batch_size", 1: "seq_len"},
+                "route_logits": {0: "batch_size"},
+                "mode_logits": {0: "batch_size"},
+                "complexity": {0: "batch_size"},
+                "sensitive_logit": {0: "batch_size"},
+                "injection_logit": {0: "batch_size"},
+            },
+            dynamo=False,
+        )
+    finally:
+        if enc_cfg is not None and prev_attn_impl is not None:
+            enc_cfg._attn_implementation = prev_attn_impl
     return out
 
 

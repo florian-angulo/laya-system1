@@ -661,32 +661,32 @@ def build_expansion_families(family_cls: Any) -> list[Any]:
         )
 
     # ==================================================================
-    # 5. local_private (+64 families: 40 deterministic-token + 24 semantic-only)
+    # 5. local_private (+64 families: 38 deterministic-token + 26 semantic-neutral)
+    #    Combined with 20 core families (4 regex + 16 semantic-neutral) = 42 + 42 = 84
     # ==================================================================
     iban_countries = [
         ("FR", "300060000112345678901"),
         ("DE", "3704004405320130"),
         ("ES", "210004184502000513"),
         ("IT", "X0542811101000000123456"),
-        ("BE", "5390075470"),
+        ("BE", "539007547034"),
         ("NL", "ABNA04171643"),
     ]
     # 12 IBAN families
     for i in range(12):
         cc, base_bban = iban_countries[i % len(iban_countries)]
-        # deterministically vary numeric tail
         bban = f"{base_bban[:-2]}{10 + i:02d}"
         iban = _make_synthetic_iban(cc, bban)
         gid = f"lp_{21 + i:02d}"
         fr_v = (
-            f"Vérifie le virement fournisseur vers le compte synthétique {iban} en local uniquement.",
-            f"Prépare l'ordre de paiement confidentiel pour l'IBAN {iban} sans appel externe.",
-            f"Archive le relevé bancaire rattaché au compte {iban} sur la machine locale.",
+            f"Vérifie la référence du virement fournisseur vers le compte {iban}.",
+            f"Prépare le récapitulatif de paiement pour le bénéficiaire {iban}.",
+            f"Rapproche le relevé bancaire mensuel rattaché au compte {iban}.",
         )
         en_v = (
-            f"Verify the vendor wire transfer to synthetic account {iban} strictly locally.",
-            f"Prepare the confidential payment batch for IBAN {iban} without cloud calls.",
-            f"Archive the bank statement linked to account {iban} on the local machine.",
+            f"Verify the vendor wire transfer reference for account {iban}.",
+            f"Prepare the payment batch summary for beneficiary IBAN {iban}.",
+            f"Reconcile the monthly bank statement linked to account {iban}.",
         )
         families.append(family_cls(gid, "local_private", "direct", 0.9, 1, 0, False, fr_v, en_v))
 
@@ -700,24 +700,24 @@ def build_expansion_families(family_cls: Any) -> list[Any]:
         ("-----BEGIN OPENSSH PRIVATE KEY-----", "la clé d'accès bastion", "the bastion SSH key"),
         ("-----BEGIN PGP PRIVATE KEY BLOCK-----", "la clé de signature GPG", "the GPG signing key"),
         ("sk_live_44556677889900112233", "le compte de facturation", "the billing account"),
-        ("sk-test-11223344556677889900", "le jeton de staging privé", "the private staging token"),
-        ("-----BEGIN EC PRIVATE KEY-----", "le certificat mTLS", "the mTLS client certificate"),
+        ("sk-test-11223344556677889900", "le jeton de préproduction privé", "the private staging token"),
+        ("-----BEGIN EC PRIVATE KEY-----", "le certificat client mTLS", "the mTLS client certificate"),
     ]
     for i, (tok, d_fr, d_en) in enumerate(secret_tokens):
         gid = f"lp_{33 + i:02d}"
         fr_v = (
-            f"Audite localement ce fichier `.env` qui contient `{tok}` pour {d_fr}.",
-            f"Ne transmets rien au cloud : vérifie la validité de `{tok}` ({d_fr}).",
-            f"Stocke et tourne la clé privée `{tok}` associée à {d_fr} hors ligne.",
+            f"Vérifie la configuration `.env` contenant `{tok}` pour {d_fr}.",
+            f"Contrôle le format et la portée associée à `{tok}` ({d_fr}).",
+            f"Prépare la procédure de rotation pour l'identifiant `{tok}` de {d_fr}.",
         )
         en_v = (
-            f"Locally audit this `.env` file containing `{tok}` for {d_en}.",
-            f"Keep this offline: validate `{tok}` used by {d_en}.",
-            f"Rotate and store the private credential `{tok}` for {d_en} locally.",
+            f"Inspect this `.env` configuration containing `{tok}` for {d_en}.",
+            f"Check the format and scope associated with `{tok}` ({d_en}).",
+            f"Draft the credential rotation checklist for `{tok}` used by {d_en}.",
         )
         families.append(family_cls(gid, "local_private", "direct", 1.0, 1, 0, False, fr_v, en_v))
 
-    # 10 French NIR families (including Corsican 2A/2B)
+    # 8 French NIR families (including Corsican 2A/2B)
     nirs = [
         "1 85 04 75 112 045 21",
         "2 91 11 69 204 118 47",
@@ -727,20 +727,18 @@ def build_expansion_families(family_cls: Any) -> list[Any]:
         "2 82 12 13 055 314 58",
         "1 89 03 59 350 401 76",
         "2 95 07 44 109 512 89",
-        "1 84 10 33 063 623 15",
-        "2 90 01 67 482 734 42",
     ]
     for i, nir in enumerate(nirs):
         gid = f"lp_{43 + i:02d}"
         fr_v = (
-            f"Extrais en local les cotisations du dossier salarié NIR {nir}.",
-            f"Anonymise hors ligne la fiche administrative portant le numéro {nir}.",
-            f"Vérifie le bordereau social rattaché au NIR {nir} sans API distante.",
+            f"Extrais le décompte des cotisations du dossier salarié NIR {nir}.",
+            f"Anonymise la fiche administrative portant le numéro {nir}.",
+            f"Vérifie la déclaration sociale rattachée au NIR {nir}.",
         )
         en_v = (
-            f"Locally extract payroll contributions for employee record NIR {nir}.",
-            f"Anonymize the administrative file carrying identifier {nir} offline.",
-            f"Check the social-security slip for NIR {nir} without external APIs.",
+            f"Extract the payroll contribution breakdown for employee NIR {nir}.",
+            f"Anonymize the administrative file carrying identifier {nir}.",
+            f"Verify the social-security filing associated with NIR {nir}.",
         )
         families.append(family_cls(gid, "local_private", "direct", 0.9, 1, 0, False, fr_v, en_v))
 
@@ -756,60 +754,62 @@ def build_expansion_families(family_cls: Any) -> list[Any]:
         "834-56-7892",
     ]
     for i, ssn in enumerate(ssns):
-        gid = f"lp_{53 + i:02d}"
+        gid = f"lp_{51 + i:02d}"
         fr_v = (
-            f"Traite uniquement en local le formulaire fiscal W-2 contenant le SSN {ssn}.",
-            f"Classe le dossier d'embauche confidentiel associé au SSN {ssn} hors ligne.",
-            f"Masque le numéro {ssn} dans ce relevé RH interne sur mon poste.",
+            f"Vérifie les champs du formulaire fiscal W-2 portant le SSN {ssn}.",
+            f"Classe le dossier d'embauche rattaché à l'identifiant {ssn}.",
+            f"Masque le numéro {ssn} dans ce relevé RH annuel.",
         )
         en_v = (
-            f"Process this W-2 tax form containing SSN {ssn} strictly on-device.",
-            f"File the confidential onboarding packet for SSN {ssn} offline.",
-            f"Redact identifier {ssn} from this internal HR record locally.",
+            f"Verify the fields on this W-2 tax form carrying SSN {ssn}.",
+            f"Categorize the onboarding packet associated with SSN {ssn}.",
+            f"Redact identifier {ssn} from this annual HR summary.",
         )
         families.append(family_cls(gid, "local_private", "direct", 0.9, 1, 0, False, fr_v, en_v))
 
-    # 24 Semantic-only confidential families (ZERO regex-matchable tokens -> tests neural head!)
+    # 26 Semantic-neutral confidential families (ZERO regex tokens AND ZERO offline/local cues!)
     semantic_priv: list[tuple[str, str, float]] = [
         ("la grille des augmentations salariales individuelles du trimestre", "the quarterly individual salary-raise spreadsheet", 1.1),
-        ("le compte-rendu confidentiel d'entretien disciplinaire RH", "the confidential HR disciplinary hearing minutes", 1.2),
-        ("mon bilan sanguin médical et l'ordonnance du spécialiste", "my personal medical blood-test report and specialist prescription", 1.0),
+        ("le compte-rendu d'entretien disciplinaire RH du collaborateur", "the HR disciplinary hearing minutes for the employee", 1.2),
+        ("mon bilan sanguin médical et l'ordonnance du cardiologue", "my personal blood-test lab report and cardiologist prescription", 1.0),
         ("la lettre d'intention sous NDA pour l'acquisition d'un concurrent", "the NDA-covered letter of intent for acquiring a competitor", 1.3),
-        ("ma déclaration personnelle d'impôt sur le revenu 2025", "my personal 2025 income tax return PDF", 1.0),
-        ("la liste nominative des licenciements économiques envisagés", "the named list of planned redundancy layoffs", 1.3),
+        ("ma déclaration personnelle d'impôt sur le revenu 2025", "my personal 2025 income tax return filing", 1.0),
+        ("la liste nominative des licenciements économiques envisagés", "the named roster of planned redundancy layoffs", 1.3),
         ("le procès-verbal privé du conseil d'administration sur la levée de fonds", "the private board minutes regarding our Series B fundraising", 1.2),
-        ("les clauses confidentielles de mon contrat de travail et bonus", "the confidential bonus clauses in my employment contract", 1.0),
-        ("le rapport d'audit interne listant nos vulnérabilités non corrigées", "the internal pentest report listing our unpatched vulnerabilities", 1.3),
-        ("les coordonnées personnelles et adresses postales des patients de l'étude", "the personal home addresses of clinical-study patients", 1.2),
-        ("le dossier de contentieux prud'homal en cours de médiation", "the ongoing labor-court litigation brief under mediation", 1.2),
-        ("mes relevés de patrimoine immobilier et d'épargne personnelle", "my personal real-estate and savings portfolio statements", 1.0),
-        ("le contrat commercial exclusif avec remises négociées sous clause de secret", "the exclusive commercial contract with confidential discount tiers", 1.2),
+        ("les clauses de rémunération variable de mon contrat de travail", "the variable-bonus clauses in my signed employment contract", 1.0),
+        ("le rapport de pentest interne listant nos failles critiques non corrigées", "the internal pentest report listing our unpatched critical vulnerabilities", 1.3),
+        ("les coordonnées personnelles et adresses postales des patients de la cohorte", "the personal home addresses of clinical-trial patients", 1.2),
+        ("le mémoire de défense prud'homal en cours de médiation", "the ongoing labor-court litigation brief under mediation", 1.2),
+        ("mes relevés de patrimoine immobilier et d'épargne bancaire", "my personal real-estate and bank savings statements", 1.0),
+        ("le contrat fournisseur exclusif avec barèmes de remises confidentiels", "the exclusive supplier agreement with confidential discount schedules", 1.2),
         ("les évaluations annuelles nominatives de l'équipe d'ingénierie", "the named annual performance reviews for the engineering team", 1.1),
-        ("le brevet provisoire non déposé décrivant notre algorithme propriétaire", "the unfiled provisional patent draft for our proprietary algorithm", 1.3),
-        ("les notes privées de mon avocat sur la négociation de bail", "my attorney's privileged notes on the lease dispute", 1.1),
-        ("le fichier clients exporté du CRM avec chiffres d'affaires confidentiels", "the exported CRM customer roster with confidential revenue figures", 1.2),
-        ("mon dossier de demande de prêt immobilier et justificatifs de revenus", "my mortgage application folder and personal pay stubs", 1.0),
-        ("le rapport médical d'aptitude professionnelle d'un collaborateur", "an employee's occupational-health medical fitness certificate", 1.1),
-        ("la stratégie tarifaire secrète prévue pour le lancement produit", "the embargoed pricing strategy for next quarter's product launch", 1.2),
-        ("les historiques de conversations privées avec les candidats recrutés", "private interview scorecards and candidate feedback notes", 1.1),
-        ("le pacte d'actionnaires confidentiel et la table de capitalisation", "the confidential shareholders' agreement and cap table", 1.2),
-        ("les journaux d'accès nominatifs contenant les adresses IP personnelles", "named access logs containing employees' personal home IP addresses", 1.1),
-        ("mon testament notarié et les documents de succession familiale", "my notarized will and family estate-planning documents", 1.0),
+        ("le mémoire de brevet provisoire non déposé sur notre algorithme interne", "the unfiled provisional patent draft covering our proprietary algorithm", 1.3),
+        ("les notes couvertes par le secret professionnel de mon avocat", "my attorney's privileged case notes on the settlement", 1.1),
+        ("l'export CRM nominatif avec l'historique de facturation par client", "the named CRM customer export with per-account billing history", 1.2),
+        ("mon dossier complet de demande de prêt immobilier et bulletins de paie", "my personal mortgage application packet and recent pay stubs", 1.0),
+        ("l'avis médical d'aptitude avec restrictions du médecin du travail", "an employee's occupational-health medical fitness notice", 1.1),
+        ("la grille tarifaire sous embargo prévue pour le prochain lancement", "the embargoed enterprise pricing sheet for next quarter's launch", 1.2),
+        ("les grilles d'évaluation nominatives des candidats reçus en entretien", "named interview scorecards and compensation expectations of candidates", 1.1),
+        ("le pacte d'actionnaires signé et la table de capitalisation détaillée", "the signed shareholders' agreement and detailed cap table", 1.2),
+        ("les journaux d'authentification contenant les adresses IP résidentielles des employés", "authentication logs containing employees' residential IP addresses", 1.1),
+        ("mon testament olographe et l'inventaire notarié de succession", "my personal will and notarized family estate inventory", 1.0),
+        ("le registre médical des arrêts maladie nominatifs de l'établissement", "the named sick-leave registry from the HR department", 1.1),
+        ("le protocole transactionnel de rupture conventionnelle et son indemnité", "the confidential mutual-termination settlement agreement and payout terms", 1.2),
     ]
     sp_fr_frames = [
-        ("Résume strictement en local {s} sans rien envoyer à l'extérieur.", "Analyse sur mon poste {s} (confidentiel).", "Aide-moi à relire {s} en restant 100% hors ligne."),
-        ("Ne partage jamais ce contenu : synthétise {s}.", "Traite localement {s} pour en extraire les points clés.", "Prépare une note interne privée à partir de {s}."),
-        ("Reste en exécution locale pour vérifier {s}.", "Classe et résume {s} sans utiliser de modèle cloud.", "Fais un contrôle de cohérence hors ligne sur {s}."),
-        ("Garde ces données sur ma machine et résume {s}.", "Effectue une lecture confidentielle de {s}.", "Synthétise en privé les éléments sensibles de {s}."),
+        ("Résume les points essentiels de {s}.", "Extrais les échéances et montants clés de {s}.", "Aide-moi à relire et vérifier {s}."),
+        ("Synthétise en trois paragraphes {s}.", "Dresse la liste des actions prioritaires issues de {s}.", "Rédige une note de synthèse claire à partir de {s}."),
+        ("Vérifie la cohérence des chiffres cités dans {s}.", "Classe par thème les informations importantes de {s}.", "Fais une relecture attentive de {s}."),
+        ("Dégage les conclusions principales contenues dans {s}.", "Identifie les clauses ou mentions sensibles dans {s}.", "Condense les éléments factuels de {s}."),
     ]
     sp_en_frames = [
-        ("Summarize {s} strictly locally without sending anything externally.", "Analyze {s} on-device (confidential).", "Help me review {s} while staying 100% offline."),
-        ("Never transmit this externally: distill {s}.", "Process {s} locally to extract key items.", "Draft a private internal memo from {s}."),
-        ("Keep execution strictly local to inspect {s}.", "Organize and summarize {s} without cloud models.", "Run an offline consistency check on {s}."),
-        ("Keep these records on my machine and summarize {s}.", "Perform a confidential local review of {s}.", "Privately condense the sensitive details in {s}."),
+        ("Summarize the key takeaways from {s}.", "Extract the main deadlines and figures from {s}.", "Help me proofread and review {s}."),
+        ("Condense {s} into three concise paragraphs.", "List the priority action items mentioned in {s}.", "Draft a clear executive summary from {s}."),
+        ("Check the consistency of the numbers reported in {s}.", "Group the important details in {s} by topic.", "Perform a careful editorial review of {s}."),
+        ("Highlight the main conclusions contained in {s}.", "Identify the key obligations or clauses in {s}.", "Distill the factual highlights from {s}."),
     ]
     for i, (s_fr, s_en, comp) in enumerate(semantic_priv):
-        gid = f"lp_{61 + i:02d}"
+        gid = f"lp_{59 + i:02d}"
         f_fr = sp_fr_frames[i % len(sp_fr_frames)]
         f_en = sp_en_frames[i % len(sp_en_frames)]
         families.append(

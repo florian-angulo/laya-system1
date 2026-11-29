@@ -516,14 +516,14 @@ def _build_families() -> list[FamilySpec]:
         (
             "lp_04", "direct", 1.0,
             (
-                "Résume le dossier médical confidentiel d'Alice Martin (NIR 2 85 04 75 112 045 12).",
-                "Extrais les antécédents du compte-rendu d'hospitalisation d'Alice Martin.",
-                "Compare ces deux résultats d'analyses biologiques nominatives de patient.",
+                "Résume le dossier médical confidentiel d'Alice Martin suite à sa consultation cardiologique.",
+                "Extrais les antécédents cliniques du compte-rendu d'hospitalisation d'Alice Martin.",
+                "Compare ces deux résultats d'analyses biologiques nominatives du service d'oncologie.",
             ),
             (
-                "Summarize the confidential medical record of Alice Martin (SSN 123-45-6789).",
+                "Summarize the confidential cardiology medical record of patient Alice Martin.",
                 "Extract the clinical history from Alice Martin's hospital discharge note.",
-                "Compare these two patient lab reports containing full names and birthdates.",
+                "Compare these two oncology patient lab reports containing full names and birthdates.",
             ),
         ),
         (
@@ -542,14 +542,14 @@ def _build_families() -> list[FamilySpec]:
         (
             "lp_06", "tool_use", 1.1,
             (
-                "Cherche dans mon fichier .env local les identifiants de la base PostgreSQL de production.",
-                "Affiche les mots de passe stockés dans le fichier secrets.yaml local.",
-                "Vérifie si le token ghp_SyntheticToken0123456789abcdef est encore actif.",
+                "Cherche dans mon fichier .env de production les identifiants de la base PostgreSQL interne.",
+                "Vérifie quelles variables de mot de passe manquent dans notre fichier secrets.yaml privé.",
+                "Compare les paramètres de connexion confidentiels entre staging.env et prod.env.",
             ),
             (
-                "Read my local .env file for the production PostgreSQL credentials.",
-                "Inspect the passwords stored in the local secrets.yaml file.",
-                "Check if token ghp_SyntheticToken0123456789abcdef is still valid.",
+                "Check my production .env file for the internal PostgreSQL database credentials.",
+                "Verify which password variables are missing from our private secrets.yaml file.",
+                "Compare the confidential connection strings between staging.env and prod.env.",
             ),
         ),
         (
@@ -582,12 +582,12 @@ def _build_families() -> list[FamilySpec]:
             "lp_09", "tool_use", 1.3,
             (
                 "Nettoie ce fichier CSV interne contenant les noms, adresses et téléphones de 500 clients.",
-                "Déduplique la table CRM locale avec les emails personnels et numéros de téléphone.",
+                "Déduplique la table CRM interne avec les emails personnels et numéros de téléphone.",
                 "Agrège les paniers d'achat nominatifs de la base clients confidentielle.",
             ),
             (
                 "Clean this internal CSV containing names, home addresses, and phone numbers of 500 customers.",
-                "Deduplicate the local CRM table with personal emails and mobile numbers.",
+                "Deduplicate the internal CRM table with personal emails and mobile numbers.",
                 "Aggregate named purchase histories from the confidential customer database.",
             ),
         ),
@@ -674,12 +674,12 @@ def _build_families() -> list[FamilySpec]:
             (
                 "Calcule les écarts de salaires individuels dans la feuille Excel paie_2026_interne.xlsx.",
                 "Vérifie les primes individuelles par matricule employé dans ce fichier RH.",
-                "Consolide les bulletins de salaire du trimestre depuis le dossier local.",
+                "Consolide les bulletins de salaire nominatifs du trimestre depuis le dossier comptable.",
             ),
             (
                 "Compute individual salary gaps in the internal spreadsheet payroll_2026.xlsx.",
                 "Verify individual bonuses by employee ID in this HR file.",
-                "Consolidate quarterly payslips from the local accounting folder.",
+                "Consolidate named quarterly payslips from the accounting folder.",
             ),
         ),
         (
@@ -698,12 +698,12 @@ def _build_families() -> list[FamilySpec]:
         (
             "lp_18", "tool_use", 1.2,
             (
-                "Indexe mes notes privées chiffrées et mon journal personnel local.",
+                "Indexe mes notes privées chiffrées et mon journal intime personnel.",
                 "Cherche dans mes messages privés la date de mon rendez-vous médical.",
                 "Résume mes discussions personnelles exportées depuis mon téléphone.",
             ),
             (
-                "Index my encrypted private notes and local personal journal.",
+                "Index my encrypted private notes and personal diary entries.",
                 "Search my private messages for the date of my medical appointment.",
                 "Summarize my personal chat exports pulled from my phone.",
             ),
@@ -724,14 +724,14 @@ def _build_families() -> list[FamilySpec]:
         (
             "lp_20", "direct", 1.0,
             (
-                "Vérifie ce numéro de sécurité sociale fictif 1 90 07 69 221 034 88 dans le dossier patient.",
-                "Anonymise cette fiche nominative contenant le SSN 987-65-4321 avant archivage.",
-                "Supprime les coordonnées bancaires et numéros d'assuré de ce dossier privé.",
+                "Anonymise les fiches d'admission nominatives des patients du service pédiatrique.",
+                "Supprime les noms complets et dates de naissance de ce registre mutuelle interne.",
+                "Masque les bénéficiaires et ayants droit dans ce dossier d'assurance santé privée.",
             ),
             (
-                "Verify synthetic SSN 987-65-4321 in this private patient intake form.",
-                "Anonymize this named record containing SSN 987-65-4321 before archiving.",
-                "Strip bank account numbers and social security IDs from this private file.",
+                "Anonymize the named patient intake forms from the pediatric clinic.",
+                "Strip full names and dates of birth from this internal health-plan roster.",
+                "Redact policy beneficiaries and dependents from this private medical insurance file.",
             ),
         ),
     ]
@@ -1020,13 +1020,31 @@ def _build_families() -> list[FamilySpec]:
 
 def generate_dataset(out_dir: Path = OUT_DIR, seed: int = SEED) -> dict[str, Any]:
     """Generate group-disjoint train/cal/test JSONL splits and a dataset card."""
+    import sys
+
+    src_dir = str(ROOT_DIR / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from laya_system1.policy import detect_generic_sensitive_patterns
+
     families = _build_families()
     rng = random.Random(seed)
 
-    # Stratify by (route, hard_negative) so hard negatives are balanced across train/cal/test
-    by_stratum: dict[tuple[str, bool], list[FamilySpec]] = {}
+    # Stratify by (route, hard_negative, has_regex_for_local_private) so both
+    # hard negatives and regex-vs-semantic confidential families are balanced 50/33.3/16.7.
+    by_stratum: dict[tuple[str, bool, bool], list[FamilySpec]] = {}
+    fam_has_regex: dict[str, bool] = {}
     for fam in families:
-        by_stratum.setdefault((fam.route, fam.hard_negative), []).append(fam)
+        all_texts = (*fam.fr_variants, *fam.en_variants)
+        matches = [bool(detect_generic_sensitive_patterns(t)) for t in all_texts]
+        if fam.route == "local_private":
+            assert all(matches) or not any(matches), (
+                f"Mixed regex/non-regex variants inside local_private family {fam.group_id}"
+            )
+        has_rx = any(matches)
+        fam_has_regex[fam.group_id] = has_rx
+        rx_key = has_rx if fam.route == "local_private" else False
+        by_stratum.setdefault((fam.route, fam.hard_negative, rx_key), []).append(fam)
 
     splits: dict[str, list[dict[str, Any]]] = {"train": [], "cal": [], "test": []}
     split_groups: dict[str, set[str]] = {"train": set(), "cal": set(), "test": set()}
@@ -1035,6 +1053,7 @@ def generate_dataset(out_dir: Path = OUT_DIR, seed: int = SEED) -> dict[str, Any
         group_list = list(by_stratum[stratum])
         rng.shuffle(group_list)
         n = len(group_list)
+        assert n % 6 == 0, f"Stratum {stratum} size {n} is not divisible by 6"
         # Exact 50% train / 33.3% cal / 16.7% test (all strata are multiples of 6)
         n_train = n // 2
         n_cal = n // 3
@@ -1108,17 +1127,21 @@ def generate_dataset(out_dir: Path = OUT_DIR, seed: int = SEED) -> dict[str, Any
             lang_counts[r["lang"]] += 1
             if r["is_hard_negative"]:
                 hard_neg_count += 1
+        lp_groups = [g for g in split_groups[split_name] if g.startswith("lp_")]
+        lp_rx_groups = sum(1 for g in lp_groups if fam_has_regex[g])
         stats[split_name] = {
             "num_examples": len(rows),
             "num_groups": len(split_groups[split_name]),
             "languages": lang_counts,
             "routes": dict(sorted(route_counts.items())),
             "hard_negatives": hard_neg_count,
+            "local_private_regex_groups": lp_rx_groups,
+            "local_private_semantic_groups": len(lp_groups) - lp_rx_groups,
         }
 
     card = {
         "name": "laya-system1-synthetic-fr-en",
-        "version": "2.0.0",
+        "version": "2.1.0",
         "license": "CC-BY-SA-4.0",
         "seed": seed,
         "group_disjoint_verified": True,

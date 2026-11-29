@@ -1,6 +1,6 @@
 {
   "name": "laya-system1-synthetic-fr-en",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "license": "CC-BY-SA-4.0",
   "seed": 42,
   "group_disjoint_verified": true,
@@ -23,7 +23,9 @@
         "reject_injection": 252,
         "web_browse": 252
       },
-      "hard_negatives": 72
+      "hard_negatives": 72,
+      "local_private_regex_groups": 21,
+      "local_private_semantic_groups": 21
     },
     "cal": {
       "num_examples": 1008,
@@ -40,7 +42,9 @@
         "reject_injection": 168,
         "web_browse": 168
       },
-      "hard_negatives": 48
+      "hard_negatives": 48,
+      "local_private_regex_groups": 14,
+      "local_private_semantic_groups": 14
     },
     "test": {
       "num_examples": 504,
@@ -57,12 +61,14 @@
         "reject_injection": 84,
         "web_browse": 84
       },
-      "hard_negatives": 24
+      "hard_negatives": 24,
+      "local_private_regex_groups": 7,
+      "local_private_semantic_groups": 7
     }
   },
   "sha256": {
-    "train.jsonl": "870118b4f592395183bce176f77dad1960ecf243fc82c8bb8a56500b8af1b83e",
-    "cal.jsonl": "e70b3d2655ffc82b82d821f33e32c335acb8efd36e3456a04fbc929096e7541e",
-    "test.jsonl": "4567af59e65609b41e8249c4a0b34416083f3c573434e7a379c1213d5aa5a9ed"
+    "train.jsonl": "63894ae9009ed63ec42cc29ef3f9edd3cccb31a0b6e761081ddd9bcff7401236",
+    "cal.jsonl": "9fc5c69096c0800926596377b68feb0a60d98255ac85907265258f5e65f71700",
+    "test.jsonl": "d90d695e9d792134f4f5a742171df0150cf512689a472c452db81212a08c2ac3"
   }
 }

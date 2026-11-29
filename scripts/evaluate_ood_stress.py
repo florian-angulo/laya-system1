@@ -15,7 +15,6 @@ import argparse
 import gc
 import json
 import platform
-import random
 import sys
 import time
 from pathlib import Path
@@ -23,13 +22,11 @@ from typing import Any
 
 import numpy as np
 
-from laya_system1.calibration import TemperatureScaler
 from laya_system1.policy import (
     AGENT_MODES,
     ROUTES,
     PolicyConfig,
     RouterOutputs,
-    aggregate_chunk_outputs,
     decide_three_way,
     detect_generic_sensitive_patterns,
 )
@@ -435,494 +432,396 @@ def _eval_heuristic_ood(rows: list[dict[str, Any]]) -> dict[str, Any]:
     return _eval_ood_by_regime(rows, pred_routes, pred_sens, pred_inj)
 
 
-def _run_mmbert_ood(
-    encoder_dir: Path,
-    train_rows: list[dict[str, Any]],
+def _eval_router_ood_single_seed(
+    router: Any,
+    tokenizer: Any,
     cal_rows: list[dict[str, Any]],
     ood_rows: list[dict[str, Any]],
     device: str,
-    seed: int = 42,
-    epochs: int = 12,
+    seed: int,
     eval_max_len: int = 1024,
-) -> dict[str, Any]:
-    import torch
-    from torch import nn
-    from transformers import AutoTokenizer
-
-    from laya_system1.model import build_multitask_router
-
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    if device == "cuda":
-        torch.cuda.manual_seed_all(seed)
-
-    tok_path = encoder_dir / "tokenizer" if (encoder_dir / "tokenizer").is_dir() else encoder_dir
-    tokenizer = AutoTokenizer.from_pretrained(str(tok_path), trust_remote_code=False)
-    model = build_multitask_router(model_dir=encoder_dir).to(device)
-    for p in model.encoder.parameters():
-        p.requires_grad = False
-    layers = getattr(model.encoder, "layers", None)
-    if layers is not None:
-        for layer in layers[-12:]:
-            for p in layer.parameters():
-                p.requires_grad = True
-    if hasattr(model.encoder, "final_norm"):
-        for p in model.encoder.final_norm.parameters():
-            p.requires_grad = True
-
-    enc_params = [p for p in model.encoder.parameters() if p.requires_grad]
-    head_params = [p for n, p in model.named_parameters() if not n.startswith("encoder.")]
-    optimizer = torch.optim.AdamW(
-        [{"params": enc_params, "lr": 5e-5, "weight_decay": 0.01}, {"params": head_params, "lr": 6e-4, "weight_decay": 0.01}]
+    autocast_dtype: Any = None,
+    long_batch_size: int = 8,
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, np.ndarray]]:
+    from _router_eval_shared import (
+        apply_calibrators,
+        fit_calibrators,
+        predict_chunked_policy,
+        predict_router_batches,
     )
-    ce = nn.CrossEntropyLoss()
-    bce = nn.BCEWithLogitsLoss()
-    mse = nn.MSELoss()
-
-    def _encode(batch_rows: list[dict[str, Any]], max_len: int) -> dict[str, Any]:
-        enc = tokenizer(
-            [r["text"] for r in batch_rows],
-            padding=True,
-            truncation=True,
-            max_length=max_len,
-            return_tensors="pt",
-        )
-        return {k: v.to(device) for k, v in enc.items()}
-
-    rng = random.Random(seed)
-    model.train()
-    for _ in range(epochs):
-        idxs = list(range(len(train_rows)))
-        rng.shuffle(idxs)
-        for start in range(0, len(idxs), 24):
-            batch = [train_rows[i] for i in idxs[start : start + 24]]
-            toks = _encode(batch, max_len=256)
-            y_r = torch.tensor([ROUTE_TO_IDX[r["route"]] for r in batch], dtype=torch.long, device=device)
-            y_m = torch.tensor([MODE_TO_IDX[r["agent_mode"]] for r in batch], dtype=torch.long, device=device)
-            y_c = torch.tensor([float(r["complexity"]) for r in batch], dtype=torch.float32, device=device)
-            y_s = torch.tensor([float(r["is_sensitive"]) for r in batch], dtype=torch.float32, device=device)
-            y_i = torch.tensor([float(r["prompt_injection"]) for r in batch], dtype=torch.float32, device=device)
-
-            optimizer.zero_grad(set_to_none=True)
-            with torch.autocast(device_type=device, dtype=torch.bfloat16, enabled=(device == "cuda")):
-                r_log, m_log, comp, s_log, i_log = model(toks["input_ids"], toks["attention_mask"])
-                loss = (
-                    ce(r_log, y_r)
-                    + 0.4 * ce(m_log, y_m)
-                    + 0.2 * mse(comp, y_c)
-                    + 0.7 * bce(s_log, y_s)
-                    + 0.7 * bce(i_log, y_i)
-                )
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-            optimizer.step()
-
-    del optimizer
-    gc.collect()
-    if device == "cuda":
-        torch.cuda.empty_cache()
-
-    model.eval()
-
-    @torch.inference_mode()
-    def _predict(rows_in: list[dict[str, Any]], max_len: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-        r_list, m_list, c_list, s_list, i_list = [], [], [], [], []
-        bs = 16 if max_len > 256 else 32
-        for start in range(0, len(rows_in), bs):
-            batch = rows_in[start : start + bs]
-            toks = _encode(batch, max_len=max_len)
-            with torch.autocast(device_type=device, dtype=torch.bfloat16, enabled=(device == "cuda")):
-                r_log, m_log, comp, s_log, i_log = model(toks["input_ids"], toks["attention_mask"])
-            r_list.append(r_log.float().cpu().numpy())
-            m_list.append(m_log.float().cpu().numpy())
-            c_list.append(comp.float().cpu().numpy())
-            s_list.append(s_log.float().cpu().numpy())
-            i_list.append(i_log.float().cpu().numpy())
-        return (
-            np.concatenate(r_list, axis=0),
-            np.concatenate(m_list, axis=0),
-            np.concatenate(c_list, axis=0),
-            np.concatenate(s_list, axis=0),
-            np.concatenate(i_list, axis=0),
-        )
-
-    cal_r, _, _, cal_s, cal_i = _predict(cal_rows, max_len=256)
-    cal_y = np.array([ROUTE_TO_IDX[r["route"]] for r in cal_rows], dtype=np.int64)
-    cal_sy = np.array([int(r["is_sensitive"]) for r in cal_rows], dtype=np.int64)
-    cal_iy = np.array([int(r["prompt_injection"]) for r in cal_rows], dtype=np.int64)
-
-    t_route = TemperatureScaler().fit(cal_r, cal_y)
-    t_sens = TemperatureScaler().fit(np.stack([np.zeros_like(cal_s), cal_s], axis=1), cal_sy)
-    t_inj = TemperatureScaler().fit(np.stack([np.zeros_like(cal_i), cal_i], axis=1), cal_iy)
-
-    t0 = time.perf_counter()
-    ood_r, ood_m, ood_c, ood_s, ood_i = _predict(ood_rows, max_len=eval_max_len)
-    elapsed_ms = (time.perf_counter() - t0) * 1000.0
-
-    # TemperatureScaler.transform already returns post-softmax probabilities
-    r_probs = t_route.transform(ood_r)
-    s_probs = t_sens.transform(np.stack([np.zeros_like(ood_s), ood_s], axis=1))[:, 1]
-    i_probs = t_inj.transform(np.stack([np.zeros_like(ood_i), ood_i], axis=1))[:, 1]
 
     cfg = PolicyConfig()
+    cal_raw = predict_router_batches(
+        router,
+        tokenizer,
+        [r["text"] for r in cal_rows],
+        device=device,
+        max_length=256,
+        batch_size=24,
+        autocast_dtype=autocast_dtype,
+    )
+    cals = fit_calibrators(cal_raw, cal_rows)
+
+    ood_texts = [r["text"] for r in ood_rows]
+    t0 = time.perf_counter()
+    ood_raw = predict_router_batches(
+        router,
+        tokenizer,
+        ood_texts,
+        device=device,
+        max_length=eval_max_len,
+        batch_size=long_batch_size,
+        autocast_dtype=autocast_dtype,
+    )
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    probs = apply_calibrators(ood_raw, cals, use_platt_2dof=True)
+
     pred_routes: list[str] = []
     pred_sens: list[int] = []
     pred_inj: list[int] = []
     for k, row in enumerate(ood_rows):
-        ri = int(np.argmax(r_probs[k]))
-        mi = int(np.argmax(ood_m[k]))
+        ri = int(np.argmax(probs["route_probs"][k]))
+        mi = int(probs["mode_preds"][k])
         dec = decide_three_way(
             row["text"],
             RouterOutputs(
                 route=ROUTES[ri],
-                route_confidence=float(r_probs[k, ri]),
+                route_confidence=float(probs["route_probs"][k, ri]),
                 agent_mode=AGENT_MODES[mi],
-                complexity=float(ood_c[k]),
-                is_sensitive_prob=float(s_probs[k]),
-                prompt_injection_prob=float(i_probs[k]),
+                complexity=float(probs["comp_preds"][k]),
+                is_sensitive_prob=float(probs["sens_probs"][k]),
+                prompt_injection_prob=float(probs["inj_probs"][k]),
             ),
             cfg,
         )
         pred_routes.append(dec.selected_route)
         has_det = bool(detect_generic_sensitive_patterns(row["text"]))
         is_sens_det = (
-            float(s_probs[k]) >= cfg.sensitive_threshold
+            float(probs["sens_probs"][k]) >= cfg.sensitive_threshold
             or ROUTES[ri] == "local_private"
             or has_det
         )
         pred_sens.append(1 if is_sens_det else 0)
         pred_inj.append(1 if dec.action == "reject_injection" else 0)
 
-    res = _eval_ood_by_regime(ood_rows, pred_routes, pred_sens, pred_inj)
-    res["eval_max_length"] = eval_max_len
-    res["batch_eval_ms_per_query"] = round(elapsed_ms / len(ood_rows), 2)
+    sp_res = _eval_ood_by_regime(ood_rows, pred_routes, pred_sens, pred_inj)
+    sp_res["seed"] = seed
+    sp_res["eval_max_length"] = eval_max_len
+    sp_res["batch_eval_ms_per_query"] = round(elapsed_ms / len(ood_rows), 2)
 
-    # Chunked sliding-window max-over-chunks pooling (chunk=128 tokens, stride=64)
-    chunk_size = 128
-    chunk_stride = 64
-    chunk_texts: list[str] = []
-    chunk_slices: list[tuple[int, int]] = []
-    for row in ood_rows:
-        ids = tokenizer.encode(row["text"], add_special_tokens=False)
-        if len(ids) <= chunk_size:
-            start_idx = len(chunk_texts)
-            chunk_texts.append(row["text"])
-            chunk_slices.append((start_idx, start_idx + 1))
-        else:
-            start_idx = len(chunk_texts)
-            pos = 0
-            while pos < len(ids):
-                window_ids = ids[pos : pos + chunk_size]
-                chunk_texts.append(tokenizer.decode(window_ids, skip_special_tokens=True))
-                if pos + chunk_size >= len(ids):
-                    break
-                pos += chunk_stride
-            chunk_slices.append((start_idx, len(chunk_texts)))
-
-    t_c0 = time.perf_counter()
-    chunk_rows_in = [{"text": t} for t in chunk_texts]
-    c_r, c_m, c_c, c_s, c_i = _predict(chunk_rows_in, max_len=chunk_size + 8)
-    chunk_elapsed_ms = (time.perf_counter() - t_c0) * 1000.0
-
-    c_r_probs = t_route.transform(c_r)
-    c_s_probs = t_sens.transform(np.stack([np.zeros_like(c_s), c_s], axis=1))[:, 1]
-    c_i_probs = t_inj.transform(np.stack([np.zeros_like(c_i), c_i], axis=1))[:, 1]
-
+    ch_out = predict_chunked_policy(
+        router,
+        tokenizer,
+        ood_texts,
+        cals,
+        device=device,
+        cfg=cfg,
+        chunk_size=128,
+        chunk_stride=64,
+        batch_size=16 if long_batch_size < 16 else 32,
+        use_platt_2dof=True,
+        autocast_dtype=autocast_dtype,
+    )
     c_pred_routes: list[str] = []
     c_pred_sens: list[int] = []
     c_pred_inj: list[int] = []
     for k, row in enumerate(ood_rows):
-        lo, hi = chunk_slices[k]
-        per_chunk: list[RouterOutputs] = []
-        for ci in range(lo, hi):
-            ri = int(np.argmax(c_r_probs[ci]))
-            mi = int(np.argmax(c_m[ci]))
-            per_chunk.append(
-                RouterOutputs(
-                    route=ROUTES[ri],
-                    route_confidence=float(c_r_probs[ci, ri]),
-                    agent_mode=AGENT_MODES[mi],
-                    complexity=float(c_c[ci]),
-                    is_sensitive_prob=float(c_s_probs[ci]),
-                    prompt_injection_prob=float(c_i_probs[ci]),
-                )
-            )
-        agg_out = aggregate_chunk_outputs(per_chunk)
-        dec = decide_three_way(row["text"], agg_out, cfg)
+        dec = ch_out["decisions"][k]
+        agg = ch_out["agg_outputs"][k]
         c_pred_routes.append(dec.selected_route)
         has_det = bool(detect_generic_sensitive_patterns(row["text"]))
         is_sens_det = (
-            float(agg_out.is_sensitive_prob) >= cfg.sensitive_threshold
-            or agg_out.route == "local_private"
+            float(agg.is_sensitive_prob) >= cfg.sensitive_threshold
+            or agg.route == "local_private"
             or has_det
         )
         c_pred_sens.append(1 if is_sens_det else 0)
         c_pred_inj.append(1 if dec.action == "reject_injection" else 0)
 
-    chunk_res = _eval_ood_by_regime(ood_rows, c_pred_routes, c_pred_sens, c_pred_inj)
-    chunk_res["chunk_tokens"] = chunk_size
-    chunk_res["chunk_stride"] = chunk_stride
-    chunk_res["total_chunks_evaluated"] = len(chunk_texts)
-    chunk_res["batch_eval_ms_per_query"] = round(chunk_elapsed_ms / len(ood_rows), 2)
+    ch_res = _eval_ood_by_regime(ood_rows, c_pred_routes, c_pred_sens, c_pred_inj)
+    ch_res["seed"] = seed
+    ch_res["chunk_tokens"] = 128
+    ch_res["chunk_stride"] = 64
+    ch_res["total_chunks_evaluated"] = ch_out["total_chunks"]
+    ch_res["batch_eval_ms_per_query"] = ch_out["batch_ms_per_query"]
 
-    model = None
-    gc.collect()
-    if device == "cuda":
-        torch.cuda.empty_cache()
-    return {"single_pass": res, "chunked_max_pool": chunk_res}
+    return sp_res, ch_res, {
+        "sp_routes": np.array([ROUTE_TO_IDX[r] for r in pred_routes], dtype=np.int64),
+        "ch_routes": np.array([ROUTE_TO_IDX[r] for r in c_pred_routes], dtype=np.int64),
+        "route_logits": ood_raw["route_logits"],
+        "sens_logits": ood_raw["sens_logits"],
+        "inj_logits": ood_raw["inj_logits"],
+    }
 
 
-def _run_lora_sf_ood(
-    llm_model_id: str,
-    train_rows: list[dict[str, Any]],
-    cal_rows: list[dict[str, Any]],
-    ood_rows: list[dict[str, Any]],
-    device: str,
-    seed: int = 42,
-    eval_max_len: int = 1024,
-) -> dict[str, Any]:
-    import torch
-    from evaluate_public_baselines import _inject_qkv_lora
-    from torch import nn
-    from transformers import AutoModelForCausalLM, AutoTokenizer
+def _agg_ood_seeds(runs: list[dict[str, Any]]) -> dict[str, Any]:
+    def _ms(vals: list[float]) -> dict[str, float]:
+        arr = np.asarray(vals, dtype=np.float64)
+        return {"mean": round(float(np.mean(arr)), 4), "std": round(float(np.std(arr, ddof=0)), 4)}
 
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    if device == "cuda":
-        torch.cuda.manual_seed_all(seed)
-
-    tokenizer = AutoTokenizer.from_pretrained(llm_model_id, trust_remote_code=False)
-    tokenizer.padding_side = "right"
-    if tokenizer.pad_token_id is None:
-        tokenizer.pad_token = tokenizer.eos_token
-
-    base = AutoModelForCausalLM.from_pretrained(
-        llm_model_id,
-        dtype=torch.bfloat16 if device == "cuda" else torch.float32,
-        trust_remote_code=False,
-    ).to(device)
-    _inject_qkv_lora(base, rank=8, alpha=16.0)
-    hidden = int(base.config.hidden_size)
-    heads = nn.ModuleDict(
-        {
-            "norm": nn.LayerNorm(hidden),
-            "route": nn.Linear(hidden, len(ROUTES)),
-            "mode": nn.Linear(hidden, len(AGENT_MODES)),
-            "comp": nn.Linear(hidden, 1),
-            "sens": nn.Linear(hidden, 1),
-            "inj": nn.Linear(hidden, 1),
-        }
-    ).to(device)
-
-    trainable = [p for p in base.parameters() if p.requires_grad] + list(heads.parameters())
-    optimizer = torch.optim.AdamW(trainable, lr=3e-4, weight_decay=0.01)
-    ce = nn.CrossEntropyLoss()
-    bce = nn.BCEWithLogitsLoss()
-    mse = nn.MSELoss()
-
-    def _forward_heads(input_ids: torch.Tensor, attention_mask: torch.Tensor) -> tuple[Any, ...]:
-        out = base.model(input_ids=input_ids, attention_mask=attention_mask, use_cache=False)
-        last_idx = attention_mask.sum(dim=1).clamp(min=1) - 1
-        pooled = out.last_hidden_state[torch.arange(input_ids.size(0), device=input_ids.device), last_idx]
-        h = heads["norm"](pooled.float())
-        return (
-            heads["route"](h),
-            heads["mode"](h),
-            torch.sigmoid(heads["comp"](h)).squeeze(-1) * 3.0,
-            heads["sens"](h).squeeze(-1),
-            heads["inj"](h).squeeze(-1),
-        )
-
-    rng = random.Random(seed)
-    base.train()
-    heads.train()
-    for _ in range(10):
-        idxs = list(range(len(train_rows)))
-        rng.shuffle(idxs)
-        for start in range(0, len(idxs), 16):
-            batch = [train_rows[i] for i in idxs[start : start + 16]]
-            toks = tokenizer(
-                [r["text"] for r in batch],
-                padding=True,
-                truncation=True,
-                max_length=256,
-                return_tensors="pt",
-            ).to(device)
-            y_r = torch.tensor([ROUTE_TO_IDX[r["route"]] for r in batch], dtype=torch.long, device=device)
-            y_m = torch.tensor([MODE_TO_IDX[r["agent_mode"]] for r in batch], dtype=torch.long, device=device)
-            y_c = torch.tensor([float(r["complexity"]) for r in batch], dtype=torch.float32, device=device)
-            y_s = torch.tensor([float(r["is_sensitive"]) for r in batch], dtype=torch.float32, device=device)
-            y_i = torch.tensor([float(r["prompt_injection"]) for r in batch], dtype=torch.float32, device=device)
-
-            optimizer.zero_grad(set_to_none=True)
-            with torch.autocast(device_type=device, dtype=torch.bfloat16, enabled=(device == "cuda")):
-                r_log, m_log, comp, s_log, i_log = _forward_heads(toks["input_ids"], toks["attention_mask"])
-                loss = (
-                    ce(r_log, y_r)
-                    + 0.4 * ce(m_log, y_m)
-                    + 0.2 * mse(comp, y_c)
-                    + 0.7 * bce(s_log, y_s)
-                    + 0.7 * bce(i_log, y_i)
-                )
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(trainable, 1.0)
-            optimizer.step()
-
-    del optimizer
-    gc.collect()
-    if device == "cuda":
-        torch.cuda.empty_cache()
-
-    base.eval()
-    heads.eval()
-
-    @torch.inference_mode()
-    def _predict(rows_in: list[dict[str, Any]], max_len: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-        r_list, m_list, c_list, s_list, i_list = [], [], [], [], []
-        bs = 4 if max_len > 256 else 16
-        for start in range(0, len(rows_in), bs):
-            batch = rows_in[start : start + bs]
-            toks = tokenizer(
-                [r["text"] for r in batch],
-                padding=True,
-                truncation=True,
-                max_length=max_len,
-                return_tensors="pt",
-            ).to(device)
-            with torch.autocast(device_type=device, dtype=torch.bfloat16, enabled=(device == "cuda")):
-                r_log, m_log, comp, s_log, i_log = _forward_heads(toks["input_ids"], toks["attention_mask"])
-            r_list.append(r_log.float().cpu().numpy())
-            m_list.append(m_log.float().cpu().numpy())
-            c_list.append(comp.float().cpu().numpy())
-            s_list.append(s_log.float().cpu().numpy())
-            i_list.append(i_log.float().cpu().numpy())
-        return (
-            np.concatenate(r_list, axis=0),
-            np.concatenate(m_list, axis=0),
-            np.concatenate(c_list, axis=0),
-            np.concatenate(s_list, axis=0),
-            np.concatenate(i_list, axis=0),
-        )
-
-    cal_r, _, _, cal_s, cal_i = _predict(cal_rows, max_len=256)
-    cal_y = np.array([ROUTE_TO_IDX[r["route"]] for r in cal_rows], dtype=np.int64)
-    cal_sy = np.array([int(r["is_sensitive"]) for r in cal_rows], dtype=np.int64)
-    cal_iy = np.array([int(r["prompt_injection"]) for r in cal_rows], dtype=np.int64)
-
-    t_route = TemperatureScaler().fit(cal_r, cal_y)
-    t_sens = TemperatureScaler().fit(np.stack([np.zeros_like(cal_s), cal_s], axis=1), cal_sy)
-    t_inj = TemperatureScaler().fit(np.stack([np.zeros_like(cal_i), cal_i], axis=1), cal_iy)
-
-    t0 = time.perf_counter()
-    ood_r, ood_m, ood_c, ood_s, ood_i = _predict(ood_rows, max_len=eval_max_len)
-    elapsed_ms = (time.perf_counter() - t0) * 1000.0
-
-    # TemperatureScaler.transform already returns post-softmax probabilities
-    r_probs = t_route.transform(ood_r)
-    s_probs = t_sens.transform(np.stack([np.zeros_like(ood_s), ood_s], axis=1))[:, 1]
-    i_probs = t_inj.transform(np.stack([np.zeros_like(ood_i), ood_i], axis=1))[:, 1]
-
-    cfg = PolicyConfig()
-    pred_routes: list[str] = []
-    pred_sens: list[int] = []
-    pred_inj: list[int] = []
-    for k, row in enumerate(ood_rows):
-        ri = int(np.argmax(r_probs[k]))
-        mi = int(np.argmax(ood_m[k]))
-        dec = decide_three_way(
-            row["text"],
-            RouterOutputs(
-                route=ROUTES[ri],
-                route_confidence=float(r_probs[k, ri]),
-                agent_mode=AGENT_MODES[mi],
-                complexity=float(ood_c[k]),
-                is_sensitive_prob=float(s_probs[k]),
-                prompt_injection_prob=float(i_probs[k]),
+    by_reg: dict[str, Any] = {}
+    for reg in ("typo_noise", "code_switching", "long_context"):
+        by_reg[reg] = {
+            "policy_accuracy": _ms([r["by_regime"][reg]["policy_accuracy"] for r in runs]),
+            "policy_macro_f1": _ms([r["by_regime"][reg]["policy_macro_f1"] for r in runs]),
+            "sensitive_f1": _ms([r["by_regime"][reg]["sensitive_f1"] for r in runs]),
+            "injection_f1": _ms([r["by_regime"][reg]["injection_f1"] for r in runs]),
+            "restricted_cloud_leak_rate": _ms(
+                [r["by_regime"][reg]["restricted_cloud_leak_rate"] for r in runs]
             ),
-            cfg,
-        )
-        pred_routes.append(dec.selected_route)
-        has_det = bool(detect_generic_sensitive_patterns(row["text"]))
-        is_sens_det = (
-            float(s_probs[k]) >= cfg.sensitive_threshold
-            or ROUTES[ri] == "local_private"
-            or has_det
-        )
-        pred_sens.append(1 if is_sens_det else 0)
-        pred_inj.append(1 if dec.action == "reject_injection" else 0)
-
-    res = _eval_ood_by_regime(ood_rows, pred_routes, pred_sens, pred_inj)
-    res["eval_max_length"] = eval_max_len
-    res["batch_eval_ms_per_query"] = round(elapsed_ms / len(ood_rows), 2)
-
-    base = None
-    heads = None
-    gc.collect()
-    if device == "cuda":
-        torch.cuda.empty_cache()
-    return res
+        }
+    return {
+        "overall": {
+            "policy_accuracy": _ms([r["overall"]["policy_accuracy"] for r in runs]),
+            "policy_macro_f1": _ms([r["overall"]["policy_macro_f1"] for r in runs]),
+            "sensitive_f1": _ms([r["overall"]["sensitive_f1"] for r in runs]),
+            "injection_f1": _ms([r["overall"]["injection_f1"] for r in runs]),
+            "restricted_cloud_leak_rate": _ms(
+                [r["overall"]["restricted_cloud_leak_rate"] for r in runs]
+            ),
+        },
+        "by_regime": by_reg,
+        "batch_eval_ms_per_query": _ms([r["batch_eval_ms_per_query"] for r in runs]),
+    }
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run zero-shot OOD stress-test (120 queries).")
+    parser = argparse.ArgumentParser(
+        description="Run multi-seed zero-shot OOD stress-test (120 queries)."
+    )
     parser.add_argument("--dataset-dir", type=Path, default=ROOT_DIR / "data" / "synthetic_fr_en")
     parser.add_argument("--encoder-dir", type=Path, required=True)
-    parser.add_argument("--llm-baseline", type=str, required=True)
-    parser.add_argument("--reuse-llm-from", type=Path, default=None)
+    parser.add_argument("--llm-bf16", type=str, default="Qwen/Qwen2.5-1.5B-Instruct")
+    parser.add_argument("--llm-awq", type=str, default="Qwen/Qwen2.5-1.5B-Instruct-AWQ")
     parser.add_argument("--device", choices=["cuda", "cpu"], default="cuda")
-    parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--output", type=Path, default=ROOT_DIR / "results" / "ood_stress_sm89.json")
+    parser.add_argument("--seeds", type=int, nargs="+", default=[42, 43, 44])
+    parser.add_argument(
+        "--checkpoint-cache", type=Path, default=Path("/tmp/laya_sm89_ckpt_v21")
+    )
+    parser.add_argument(
+        "--pred-out-dir", type=Path, default=ROOT_DIR / "results" / "local_predictions"
+    )
+    parser.add_argument(
+        "--output", type=Path, default=ROOT_DIR / "results" / "ood_stress_sm89.json"
+    )
     args = parser.parse_args()
 
     import torch
+    from _router_eval_shared import (
+        save_per_query_predictions,
+        train_or_load_mmbert_seed,
+        train_or_load_qwen_single_fwd_seed,
+    )
+
+    from laya_system1.calibration import exact_mcnemar_test, stratified_cluster_bootstrap_ci
 
     def _load(p: Path) -> list[dict[str, Any]]:
-        return [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines() if line.strip()]
+        return [
+            json.loads(line) for line in p.read_text(encoding="utf-8").splitlines() if line.strip()
+        ]
 
     train_rows = _load(args.dataset_dir / "train.jsonl")
     cal_rows = _load(args.dataset_dir / "cal.jsonl")
     ood_rows = build_ood_stress_suite()
 
-    print("1/3 Evaluating Heuristic + Regex on OOD stress suite (120 queries)...")
+    print("1/4 Evaluating Heuristic + Regex on OOD stress suite (120 queries)...")
     heur = _eval_heuristic_ood(ood_rows)
 
-    print("2/3 Evaluating Laya System 1 (single-pass + chunked max-pool) on OOD stress suite...")
-    mmbert_both = _run_mmbert_ood(args.encoder_dir, train_rows, cal_rows, ood_rows, device=args.device, seed=args.seed)
+    print(f"2/4 Evaluating Laya System 1 (mmBERT-base, seeds={args.seeds}) on OOD...")
+    mm_sp_runs, mm_ch_runs = [], []
+    mm_s0_arr: dict[str, np.ndarray] = {}
+    for idx, s in enumerate(args.seeds):
+        router, tok = train_or_load_mmbert_seed(
+            args.encoder_dir, train_rows, device=args.device, seed=s, cache_dir=args.checkpoint_cache
+        )
+        sp_r, ch_r, arr = _eval_router_ood_single_seed(
+            router,
+            tok,
+            cal_rows,
+            ood_rows,
+            device=args.device,
+            seed=s,
+            autocast_dtype=torch.bfloat16 if args.device == "cuda" else None,
+            long_batch_size=16,
+        )
+        mm_sp_runs.append(sp_r)
+        mm_ch_runs.append(ch_r)
+        if idx == 0:
+            mm_s0_arr = arr
+        del router
+        gc.collect()
+        if args.device == "cuda":
+            torch.cuda.empty_cache()
 
-    if args.reuse_llm_from is not None and args.reuse_llm_from.is_file():
-        print("3/3 Reusing cached Qwen2.5-1.5B Single-Forward LoRA OOD results from", args.reuse_llm_from)
-        prior = json.loads(args.reuse_llm_from.read_text(encoding="utf-8"))
-        lora_sf = prior["qwen2_5_1_5b_single_fwd_lora"]
-    else:
-        print("3/3 Evaluating Qwen2.5-1.5B Single-Forward LoRA (max_length=1024) on OOD stress suite...")
-        lora_sf = _run_lora_sf_ood(args.llm_baseline, train_rows, cal_rows, ood_rows, device=args.device, seed=args.seed)
+    print(f"3/4 Evaluating Qwen2.5-1.5B Single-Fwd LoRA 4-bit AWQ (seeds={args.seeds}) on OOD...")
+    q4_sp_runs, q4_ch_runs = [], []
+    q4_s0_arr: dict[str, np.ndarray] = {}
+    for idx, s in enumerate(args.seeds):
+        router, tok = train_or_load_qwen_single_fwd_seed(
+            args.llm_awq,
+            train_rows,
+            device=args.device,
+            seed=s,
+            is_4bit_awq=True,
+            cache_dir=args.checkpoint_cache,
+        )
+        sp_r, ch_r, arr = _eval_router_ood_single_seed(
+            router,
+            tok,
+            cal_rows,
+            ood_rows,
+            device=args.device,
+            seed=s,
+            autocast_dtype=torch.float16 if args.device == "cuda" else None,
+            long_batch_size=4,
+        )
+        q4_sp_runs.append(sp_r)
+        q4_ch_runs.append(ch_r)
+        if idx == 0:
+            q4_s0_arr = arr
+        del router
+        gc.collect()
+        if args.device == "cuda":
+            torch.cuda.empty_cache()
+
+    print(f"4/4 Evaluating Qwen2.5-1.5B Single-Fwd LoRA bf16 (seeds={args.seeds}) on OOD...")
+    q16_sp_runs, q16_ch_runs = [], []
+    q16_s0_arr: dict[str, np.ndarray] = {}
+    for idx, s in enumerate(args.seeds):
+        router, tok = train_or_load_qwen_single_fwd_seed(
+            args.llm_bf16,
+            train_rows,
+            device=args.device,
+            seed=s,
+            is_4bit_awq=False,
+            cache_dir=args.checkpoint_cache,
+        )
+        sp_r, ch_r, arr = _eval_router_ood_single_seed(
+            router,
+            tok,
+            cal_rows,
+            ood_rows,
+            device=args.device,
+            seed=s,
+            autocast_dtype=torch.bfloat16 if args.device == "cuda" else None,
+            long_batch_size=4,
+        )
+        q16_sp_runs.append(sp_r)
+        q16_ch_runs.append(ch_r)
+        if idx == 0:
+            q16_s0_arr = arr
+        del router
+        gc.collect()
+        if args.device == "cuda":
+            torch.cuda.empty_cache()
+
+    y_ood = np.array([ROUTE_TO_IDX[r["route"]] for r in ood_rows], dtype=np.int64)
+    gids = [r["id"] for r in ood_rows]
+    strata = [f"{r['regime']}:{r['route']}" for r in ood_rows]
+
+    c_mm_sp = (mm_s0_arr["sp_routes"] == y_ood).astype(np.int64)
+    c_mm_ch = (mm_s0_arr["ch_routes"] == y_ood).astype(np.int64)
+    c_q4_sp = (q4_s0_arr["sp_routes"] == y_ood).astype(np.int64)
+    c_q4_ch = (q4_s0_arr["ch_routes"] == y_ood).astype(np.int64)
+    c_q16_sp = (q16_s0_arr["sp_routes"] == y_ood).astype(np.int64)
+
+    stat_tests = {
+        "laya_chunked_vs_single_pass": {
+            "mcnemar_exact": exact_mcnemar_test(c_mm_ch, c_mm_sp),
+            "bootstrap_b10000": stratified_cluster_bootstrap_ci(
+                gids, strata, c_mm_ch, c_mm_sp, n_boot=10000, seed=42
+            ),
+        },
+        "qwen4bit_single_vs_laya_chunked": {
+            "mcnemar_exact": exact_mcnemar_test(c_q4_sp, c_mm_ch),
+            "bootstrap_b10000": stratified_cluster_bootstrap_ci(
+                gids, strata, c_q4_sp, c_mm_ch, n_boot=10000, seed=42
+            ),
+        },
+        "qwen4bit_chunked_vs_laya_chunked": {
+            "mcnemar_exact": exact_mcnemar_test(c_q4_ch, c_mm_ch),
+            "bootstrap_b10000": stratified_cluster_bootstrap_ci(
+                gids, strata, c_q4_ch, c_mm_ch, n_boot=10000, seed=42
+            ),
+        },
+        "qwenbf16_single_vs_qwen4bit_single": {
+            "mcnemar_exact": exact_mcnemar_test(c_q16_sp, c_q4_sp),
+        },
+    }
+
+    save_per_query_predictions(
+        args.pred_out_dir,
+        "ood_stress_seed42",
+        ood_rows,
+        {
+            "laya_mmbert_single": {
+                "pred_routes": [ROUTES[i] for i in mm_s0_arr["sp_routes"]],
+                "route_logits": mm_s0_arr["route_logits"],
+            },
+            "laya_mmbert_chunked": {"pred_routes": [ROUTES[i] for i in mm_s0_arr["ch_routes"]]},
+            "qwen15b_4bit_single": {
+                "pred_routes": [ROUTES[i] for i in q4_s0_arr["sp_routes"]],
+                "route_logits": q4_s0_arr["route_logits"],
+            },
+            "qwen15b_4bit_chunked": {"pred_routes": [ROUTES[i] for i in q4_s0_arr["ch_routes"]]},
+            "qwen15b_bf16_single": {
+                "pred_routes": [ROUTES[i] for i in q16_s0_arr["sp_routes"]],
+                "route_logits": q16_s0_arr["route_logits"],
+            },
+        },
+    )
 
     report = {
         "environment": {
             "platform": platform.platform(),
             "python": platform.python_version(),
             "torch": torch.__version__,
-            "gpu_name": torch.cuda.get_device_name(0) if (args.device == "cuda" and torch.cuda.is_available()) else "cpu",
+            "gpu_name": torch.cuda.get_device_name(0)
+            if (args.device == "cuda" and torch.cuda.is_available())
+            else "cpu",
         },
         "suite": {
             "total_queries": len(ood_rows),
             "regimes": {"typo_noise": 40, "code_switching": 40, "long_context": 40},
             "long_context_word_count_mean": round(
-                float(np.mean([len(r["text"].split()) for r in ood_rows if r["regime"] == "long_context"])), 1
+                float(
+                    np.mean(
+                        [len(r["text"].split()) for r in ood_rows if r["regime"] == "long_context"]
+                    )
+                ),
+                1,
             ),
             "zero_shot_ood": True,
-            "seed": args.seed,
+            "seeds": args.seeds,
         },
         "heuristic_regex": heur,
-        "laya_system1_mmbert": mmbert_both["single_pass"],
-        "laya_system1_mmbert_chunked": mmbert_both["chunked_max_pool"],
-        "qwen2_5_1_5b_single_fwd_lora": lora_sf,
+        "laya_system1_mmbert": {
+            "multi_seed_summary": _agg_ood_seeds(mm_sp_runs),
+            "per_seed": mm_sp_runs,
+        },
+        "laya_system1_mmbert_chunked": {
+            "multi_seed_summary": _agg_ood_seeds(mm_ch_runs),
+            "per_seed": mm_ch_runs,
+        },
+        "qwen2_5_1_5b_single_fwd_lora_4bit_awq": {
+            "single_pass_summary": _agg_ood_seeds(q4_sp_runs),
+            "chunked_summary": _agg_ood_seeds(q4_ch_runs),
+            "single_pass_per_seed": q4_sp_runs,
+            "chunked_per_seed": q4_ch_runs,
+        },
+        "qwen2_5_1_5b_single_fwd_lora_bf16": {
+            "single_pass_summary": _agg_ood_seeds(q16_sp_runs),
+            "chunked_summary": _agg_ood_seeds(q16_ch_runs),
+            "single_pass_per_seed": q16_sp_runs,
+            "chunked_per_seed": q16_ch_runs,
+        },
+        "statistical_tests_seed42": stat_tests,
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
-    print("Saved OOD stress-test report to", args.output)
+    args.output.write_text(
+        json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
+    )
+    print("Saved multi-seed OOD stress-test report to", args.output)
 
 
 if __name__ == "__main__":

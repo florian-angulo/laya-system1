@@ -47,11 +47,9 @@ _API_KEY_RE = re.compile(
     r")(?![A-Za-z0-9])",
     re.ASCII,
 )
-# Broad IBAN candidate, subsequently verified with ISO 13616 mod-97 checksum
-_IBAN_CANDIDATE_RE = re.compile(
-    r"(?<![A-Za-z0-9])[A-Za-z]{2}\d{2}(?:[\s\u00a0\u202f-]?[A-Za-z0-9]){11,30}(?![A-Za-z0-9])",
-    re.ASCII,
-)
+# IBAN start anchor (ISO 13616: 2 letters + 2 check digits), scanned across token boundaries
+_IBAN_START_RE = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]{2}\d{2}", re.ASCII)
+_IBAN_CONT_TOKEN_RE = re.compile(r"[\s\u00a0\u202f-]*([A-Za-z0-9]+)", re.ASCII)
 # US SSN format excluding SSA-invalid area numbers (000, 666, 900-999) and code-prefixed tokens
 _SSN_US_RE = re.compile(
     r"(?<![A-Za-z0-9-])(?!000|666|9\d\d)\d{3}[-\u2011](?!00)\d{2}[-\u2011](?!0000)\d{4}(?![A-Za-z0-9-])",
@@ -124,6 +122,33 @@ def _normalize_for_guards(text: str) -> str:
     return "".join(ch for ch in nfkc if unicodedata.category(ch) != "Cf")
 
 
+def _has_valid_iban(clean: str) -> bool:
+    """Detect any ISO 13616 mod-97 valid IBAN without greedy trailing-word capture."""
+    for start_m in _IBAN_START_RE.finditer(clean):
+        pos = start_m.start()
+        first_tok = _IBAN_CONT_TOKEN_RE.match(clean, pos)
+        if first_tok is None or first_tok.start() != pos:
+            continue
+        acc = first_tok.group(1)
+        cur = first_tok.end()
+        if 15 <= len(acc) <= 34 and _is_valid_iban_mod97(acc):
+            return True
+        while len(acc) < 34:
+            nxt = _IBAN_CONT_TOKEN_RE.match(clean, cur)
+            if nxt is None or nxt.start() == nxt.end() or nxt.start() == cur and not clean[cur : nxt.start() + 1]:
+                break
+            # Require at least one separator before subsequent tokens
+            if nxt.start() == cur and clean[cur] not in " \t\u00a0\u202f-":
+                break
+            acc += nxt.group(1)
+            cur = nxt.end()
+            if len(acc) > 34:
+                break
+            if 15 <= len(acc) <= 34 and _is_valid_iban_mod97(acc):
+                return True
+    return False
+
+
 def detect_generic_sensitive_patterns(text: str) -> tuple[str, ...]:
     """Return names of generic PII/secret patterns matched in ``text``."""
     clean = _normalize_for_guards(text)
@@ -132,10 +157,8 @@ def detect_generic_sensitive_patterns(text: str) -> tuple[str, ...]:
         matched.append("pem_private_key")
     if _API_KEY_RE.search(clean):
         matched.append("generic_api_key")
-    for m in _IBAN_CANDIDATE_RE.finditer(clean):
-        if _is_valid_iban_mod97(m.group(0)):
-            matched.append("generic_iban")
-            break
+    if _has_valid_iban(clean):
+        matched.append("generic_iban")
     if _SSN_US_RE.search(clean):
         matched.append("generic_ssn_us")
     if _NIR_FR_RE.search(clean):

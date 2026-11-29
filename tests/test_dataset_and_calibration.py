@@ -11,10 +11,14 @@ import numpy as np
 import pytest
 
 from laya_system1.calibration import (
+    PlattScaler,
     TemperatureScaler,
     compute_calibration_metrics,
+    compute_risk_coverage_aurc,
+    exact_mcnemar_test,
     expected_calibration_error,
     softmax,
+    stratified_cluster_bootstrap_ci,
 )
 from laya_system1.policy import (
     PolicyConfig,
@@ -145,9 +149,12 @@ def test_three_way_policy_precedence_and_fail_closed() -> None:
 
 
 def test_generic_privacy_guards_precision_and_recall() -> None:
-    # True positives
+    # True positives (including space-grouped IBANs followed immediately by prose words)
     assert "generic_iban" in detect_generic_sensitive_patterns("FR7630006000011234567890189")
     assert "generic_iban" in detect_generic_sensitive_patterns("fr76 3000 6000 0112 3456 7890 189")
+    assert "generic_iban" in detect_generic_sensitive_patterns(
+        "Peux-tu vérifier l'IBAN FR76 3000 6000 0112 3456 7890 189 de ce virement ?"
+    )
     assert "generic_iban" in detect_generic_sensitive_patterns("DE89370400440532013000")
     assert "generic_api_key" in detect_generic_sensitive_patterns("sk_live_99887766554433221100")
     assert "generic_api_key" in detect_generic_sensitive_patterns(
@@ -218,3 +225,103 @@ def test_ece_zero_for_perfectly_calibrated_predictions() -> None:
     ece, mce, _ = expected_calibration_error(probs, labels, n_bins=10)
     assert ece == pytest.approx(0.0, abs=1e-9)
     assert mce == pytest.approx(0.0, abs=1e-9)
+
+
+def test_local_private_stratification_and_zero_routing_cue_leakage() -> None:
+    import re
+
+    expected_groups = {"train": (21, 21), "cal": (14, 14), "test": (7, 7)}
+    forbidden_cues = re.compile(
+        r"\b(?:hors[\s-]ligne|offline|on[\s-]device|without\s+cloud|sans\s+(?:appel|mod[eè]le|api)\s+"
+        r"(?:cloud|externe|distante)|no\s+cloud|en\s+local|localement|locally|sur\s+mon\s+poste|"
+        r"sur\s+ma\s+machine|on\s+my\s+machine)\b",
+        re.IGNORECASE,
+    )
+    for split_name, (exp_rx, exp_sem) in expected_groups.items():
+        rows = [r for r in _load_split(split_name) if r["route"] == "local_private"]
+        by_g: dict[str, list[dict]] = {}
+        for r in rows:
+            assert not forbidden_cues.search(r["text"]), (
+                f"Explicit routing cue leaked in {r['id']}: {r['text']!r}"
+            )
+            by_g.setdefault(r["group_id"], []).append(r)
+        rx_groups = 0
+        sem_groups = 0
+        for gid, grows in by_g.items():
+            flags = [bool(detect_generic_sensitive_patterns(gr["text"])) for gr in grows]
+            assert all(flags) or not any(flags), f"Mixed regex status in {gid}"
+            if flags[0]:
+                rx_groups += 1
+            else:
+                sem_groups += 1
+        assert (rx_groups, sem_groups) == (exp_rx, exp_sem), (
+            f"Imbalanced local_private split {split_name}: got {(rx_groups, sem_groups)}"
+        )
+
+
+def test_platt_scaler_aurc_mcnemar_and_cluster_bootstrap() -> None:
+    from scipy.stats import binomtest
+
+    rng = np.random.default_rng(77)
+    y_cal = rng.integers(0, 2, size=400)
+    z_cal = (2.0 * y_cal - 1.0) * 1.8 + rng.normal(loc=1.4, scale=0.9, size=400)  # biased upward!
+    y_test = rng.integers(0, 2, size=300)
+    z_test = (2.0 * y_test - 1.0) * 1.8 + rng.normal(loc=1.4, scale=0.9, size=300)
+
+    uncal_p = 1.0 / (1.0 + np.exp(-z_test))
+    platt = PlattScaler().fit(z_cal, y_cal)
+    assert platt.converged_
+    assert platt.scale > 0.0
+    assert platt.bias < -0.5  # corrects upward logit bias
+    cal_p = platt.transform(z_test)
+
+    # Strict rank monotonicity preserved (a > 0)
+    order_z = np.argsort(z_test)
+    assert np.all(np.diff(cal_p[order_z]) >= -1e-12)
+    # Improves binary accuracy at tau = 0.50 when logits had systematic offset
+    assert np.mean((cal_p >= 0.5) == y_test) > np.mean((uncal_p >= 0.5) == y_test)
+
+    # Linearly separable logits remain bounded and converge cleanly
+    sep_z = np.array([-50.0, -40.0, 40.0, 50.0])
+    sep_y = np.array([0, 0, 1, 1])
+    sep_platt = PlattScaler().fit(sep_z, sep_y)
+    assert sep_platt.converged_
+    assert math.isfinite(sep_platt.scale) and math.isfinite(sep_platt.bias)
+
+    # Tie-invariant AURC check
+    conf_ties = np.array([0.5, 0.5, 0.5, 0.5, 0.9, 0.9])
+    corr_1 = np.array([1, 1, 0, 0, 1, 1])
+    corr_2 = np.array([0, 0, 1, 1, 1, 1])
+    rc1 = compute_risk_coverage_aurc(conf_ties, corr_1)
+    rc2 = compute_risk_coverage_aurc(conf_ties, corr_2)
+    assert rc1["aurc"] == pytest.approx(rc2["aurc"], abs=1e-12)
+    assert rc1["e_aurc"] >= 0.0
+
+    # Exact McNemar matches scipy.stats.binomtest
+    ca = np.array([1] * 80 + [1] * 18 + [0] * 5 + [0] * 17)
+    cb = np.array([1] * 80 + [0] * 18 + [1] * 5 + [0] * 17)
+    mc = exact_mcnemar_test(ca, cb)
+    expected_p = binomtest(min(18, 5), 23, 0.5, alternative="two-sided").pvalue
+    assert mc["discordant"] == 23
+    assert mc["p_value"] == pytest.approx(expected_p, abs=1e-6)
+    assert exact_mcnemar_test(ca, ca)["p_value"] == 1.0
+
+    # Stratified cluster bootstrap: cluster correlation widens CI vs distributed wins
+    gids = [f"g_{i // 6}" for i in range(120)]
+    strata = [f"s_{(i // 6) % 4}" for i in range(120)]
+    boot_clustered = stratified_cluster_bootstrap_ci(gids, strata, ca, cb, n_boot=2000, seed=42)
+    assert boot_clustered["n_clusters"] == 20
+    assert boot_clustered["n_strata"] == 4
+
+    # Spread 18 wins across 18 distinct clusters -> strictly positive 95% cluster-bootstrap CI
+    ca_spread = np.ones(120, dtype=np.int64)
+    cb_spread = np.ones(120, dtype=np.int64)
+    for cl_idx in range(18):
+        cb_spread[cl_idx * 6] = 0
+    boot_spread = stratified_cluster_bootstrap_ci(
+        gids, strata, ca_spread, cb_spread, n_boot=2000, seed=42
+    )
+    assert boot_spread["ci95_diff"][0] > 0.0
+    width_clustered = boot_clustered["ci95_diff"][1] - boot_clustered["ci95_diff"][0]
+    width_spread = boot_spread["ci95_diff"][1] - boot_spread["ci95_diff"][0]
+    assert width_clustered > width_spread
