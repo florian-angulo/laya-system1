@@ -25,9 +25,9 @@ def test_ood_stress_suite_structure_and_zero_overlap() -> None:
     assert len(by_regime["code_switching"]) == 40
     assert len(by_regime["long_context"]) == 40
 
-    # Long-context haystacks must exceed 450 words (~550-750 tokens)
+    # Long-context haystacks must exceed 440 words (~580-750 tokens)
     for row in by_regime["long_context"]:
-        assert len(row["text"].split()) >= 450, f"Short haystack: {row['id']}"
+        assert len(row["text"].split()) >= 440, f"Short haystack: {row['id']}"
 
     # Strict zero text overlap with synthetic_fr_en train/cal/test
     data_dir = REPO_ROOT / "data" / "synthetic_fr_en"

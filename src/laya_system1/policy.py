@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
 from dataclasses import dataclass
 from typing import Literal
 
@@ -117,20 +118,27 @@ class RoutingDecision:
     allow_cloud: bool = True
 
 
+def _normalize_for_guards(text: str) -> str:
+    """Normalize NFKC and strip invisible Unicode format characters (category Cf)."""
+    nfkc = unicodedata.normalize("NFKC", text)
+    return "".join(ch for ch in nfkc if unicodedata.category(ch) != "Cf")
+
+
 def detect_generic_sensitive_patterns(text: str) -> tuple[str, ...]:
     """Return names of generic PII/secret patterns matched in ``text``."""
+    clean = _normalize_for_guards(text)
     matched: list[str] = []
-    if _PEM_RE.search(text):
+    if _PEM_RE.search(clean):
         matched.append("pem_private_key")
-    if _API_KEY_RE.search(text):
+    if _API_KEY_RE.search(clean):
         matched.append("generic_api_key")
-    for m in _IBAN_CANDIDATE_RE.finditer(text):
+    for m in _IBAN_CANDIDATE_RE.finditer(clean):
         if _is_valid_iban_mod97(m.group(0)):
             matched.append("generic_iban")
             break
-    if _SSN_US_RE.search(text):
+    if _SSN_US_RE.search(clean):
         matched.append("generic_ssn_us")
-    if _NIR_FR_RE.search(text):
+    if _NIR_FR_RE.search(clean):
         matched.append("generic_nir_fr")
     return tuple(matched)
 
@@ -161,7 +169,7 @@ def decide_three_way(
     """
     cfg = config or PolicyConfig()
     guards: list[str] = []
-    safe_complexity = float(outputs.complexity) if math.isfinite(outputs.complexity) else 0.0
+    safe_complexity = float(outputs.complexity) if math.isfinite(outputs.complexity) else 3.0
 
     # 1. Fail-closed injection gate
     if not _is_valid_prob(outputs.prompt_injection_prob):
@@ -234,7 +242,7 @@ def decide_three_way(
             allow_cloud=False,
         )
 
-    # 3. Validate route, agent_mode, and confidence before auto-accepting
+    # 3. Validate route, agent_mode, and confidence (fail-closed on malformed outputs)
     if (
         outputs.route not in ROUTES
         or outputs.agent_mode not in AGENT_MODES
@@ -247,7 +255,7 @@ def decide_three_way(
             confidence=0.0,
             complexity=safe_complexity,
             triggered_guards=("invalid_route_or_confidence",),
-            allow_cloud=True,
+            allow_cloud=False,
         )
 
     if outputs.route_confidence >= cfg.auto_accept_threshold:
@@ -295,7 +303,7 @@ def aggregate_chunk_outputs(chunks: list[RouterOutputs]) -> RouterOutputs:
     max_inj = _fail_closed_max([c.prompt_injection_prob for c in chunks])
     max_sens = _fail_closed_max([c.is_sensitive_prob for c in chunks])
     valid_comp = [c.complexity for c in chunks if math.isfinite(c.complexity)]
-    max_comp = float(max(valid_comp)) if valid_comp else 0.0
+    max_comp = float(max(valid_comp)) if valid_comp else 3.0
 
     inj_chunks = [c for c in chunks if c.route == "reject_injection"]
     if inj_chunks:

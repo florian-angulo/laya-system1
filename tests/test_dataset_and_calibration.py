@@ -113,12 +113,21 @@ def test_three_way_policy_precedence_and_fail_closed() -> None:
     nan_sens = RouterOutputs("direct_chat", 0.99, "direct", 0.3, math.nan, 0.01)
     assert decide_three_way("hello", nan_sens, cfg).action == "block_cloud"
 
-    # 3. Unknown route or out-of-range confidence must escalate (never auto_accept)
+    # 3. Unknown route or out-of-range confidence must escalate fail-closed (allow_cloud=False)
     unk_route = RouterOutputs("unknown_route", 0.99, "direct", 0.5, 0.01, 0.01)
-    assert decide_three_way("hello", unk_route, cfg).action == "escalate"
+    dec_unk = decide_three_way("hello", unk_route, cfg)
+    assert dec_unk.action == "escalate"
+    assert dec_unk.allow_cloud is False
 
-    bad_conf = RouterOutputs("direct_chat", 1.5, "direct", 0.5, 0.01, 0.01)
-    assert decide_three_way("hello", bad_conf, cfg).action == "escalate"
+    bad_conf = RouterOutputs("direct_chat", 1.5, "direct", math.nan, 0.01, 0.01)
+    dec_bad = decide_three_way("hello", bad_conf, cfg)
+    assert dec_bad.action == "escalate"
+    assert dec_bad.allow_cloud is False
+    assert dec_bad.complexity == 3.0
+
+    # Zero-width / NFKC obfuscated IBAN & API key must still trigger deterministic guards
+    assert "generic_iban" in detect_generic_sensitive_patterns("FR76\u200b30006000011234567890189")
+    assert "generic_api_key" in detect_generic_sensitive_patterns("sk_live_\u200b99887766554433221100")
 
     # 4. Deterministic privacy guard triggers block_cloud even if model prob is low
     priv_out = RouterOutputs("direct_chat", 0.91, "direct", 0.4, 0.10, 0.02)

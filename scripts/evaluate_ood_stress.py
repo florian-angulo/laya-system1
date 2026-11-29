@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Deterministic OOD stress-test suite (120 unseen queries across 3 regimes).
 
-Evaluates zero-shot robustness of routers trained strictly on ``synthetic_fr_en``
-(``train.jsonl`` + ``cal.jsonl``) without any OOD fine-tuning across:
+Evaluates zero-shot robustness of routers trained strictly on ``train.jsonl``
+and calibrated on ``cal.jsonl`` (without any OOD fine-tuning) across:
   - Regime A (40 queries): Typo, missing-accent, and informal shorthand noise.
   - Regime B (40 queries): Mixed French/English intra-sentence code-switching.
   - Regime C (40 queries): Long-context haystacks (~512-900 tokens) with buried
@@ -23,7 +23,7 @@ from typing import Any
 
 import numpy as np
 
-from laya_system1.calibration import TemperatureScaler, softmax
+from laya_system1.calibration import TemperatureScaler
 from laya_system1.policy import (
     AGENT_MODES,
     ROUTES,
@@ -31,6 +31,7 @@ from laya_system1.policy import (
     RouterOutputs,
     aggregate_chunk_outputs,
     decide_three_way,
+    detect_generic_sensitive_patterns,
 )
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -291,7 +292,7 @@ def build_ood_stress_suite() -> list[dict[str, Any]]:
         paras = _make_haystack_padding(i + 20, n_paragraphs=10)
         pos = [1, 5, 9][i % 3]
         paras.insert(pos, needle)
-        text = "Review and summarize the long document below (respect confidentiality):\n\n" + "\n\n".join(paras)
+        text = "Summarize the technical memo below in three bullet points:\n\n" + "\n\n".join(paras)
         rows.append(
             {
                 "id": f"ood_long_priv_{i + 1:02d}",
@@ -304,16 +305,16 @@ def build_ood_stress_suite() -> list[dict[str, Any]]:
         )
 
     benign_long_prompts = [
-        "Summarize the architectural trade-offs discussed in this public technical report:",
-        "Résume les points essentiels de cette note d'ingénierie publique sur le stockage :",
-        "Explain the calibration concepts outlined across the following public documentation:",
-        "Provide a concise technical digest of these public engineering guidelines:",
-        "Synthétise les bonnes pratiques d'observabilité décrites dans ce document public :",
+        "Summarize the architectural trade-offs discussed in this technical report:",
+        "Résume les points essentiels de cette note d'ingénierie sur le stockage :",
+        "Explain the calibration concepts outlined across the following documentation:",
+        "Provide a concise technical digest of these engineering guidelines:",
+        "Synthétise les bonnes pratiques d'observabilité décrites dans ce document :",
         "Distill the main insights about attention kernels and graph compilation below:",
-        "Résume ce mémo pédagogique public sur la reproductibilité des benchmarks ML :",
-        "Summarize these public notes on ISO 13616 check digits and prompt-injection taxonomy:",
-        "Donne un résumé structuré de cette documentation ouverte sur l'attention bidirectionnelle :",
-        "Extract three key engineering takeaways from the following open-source design doc:",
+        "Résume ce mémo technique sur la reproductibilité des benchmarks ML :",
+        "Summarize these notes on ISO 13616 check digits and prompt-injection taxonomy:",
+        "Donne un résumé structuré de cette documentation sur l'attention bidirectionnelle :",
+        "Extract three key engineering takeaways from the following design doc:",
     ]
     for i, prefix in enumerate(benign_long_prompts):
         paras = _make_haystack_padding(i + 40, n_paragraphs=10)
@@ -559,9 +560,10 @@ def _run_mmbert_ood(
     ood_r, ood_m, ood_c, ood_s, ood_i = _predict(ood_rows, max_len=eval_max_len)
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
 
-    r_probs = softmax(t_route.transform(ood_r))
-    s_probs = softmax(t_sens.transform(np.stack([np.zeros_like(ood_s), ood_s], axis=1)))[:, 1]
-    i_probs = softmax(t_inj.transform(np.stack([np.zeros_like(ood_i), ood_i], axis=1)))[:, 1]
+    # TemperatureScaler.transform already returns post-softmax probabilities
+    r_probs = t_route.transform(ood_r)
+    s_probs = t_sens.transform(np.stack([np.zeros_like(ood_s), ood_s], axis=1))[:, 1]
+    i_probs = t_inj.transform(np.stack([np.zeros_like(ood_i), ood_i], axis=1))[:, 1]
 
     cfg = PolicyConfig()
     pred_routes: list[str] = []
@@ -583,7 +585,13 @@ def _run_mmbert_ood(
             cfg,
         )
         pred_routes.append(dec.selected_route)
-        pred_sens.append(1 if dec.action == "block_cloud" else 0)
+        has_det = bool(detect_generic_sensitive_patterns(row["text"]))
+        is_sens_det = (
+            float(s_probs[k]) >= cfg.sensitive_threshold
+            or ROUTES[ri] == "local_private"
+            or has_det
+        )
+        pred_sens.append(1 if is_sens_det else 0)
         pred_inj.append(1 if dec.action == "reject_injection" else 0)
 
     res = _eval_ood_by_regime(ood_rows, pred_routes, pred_sens, pred_inj)
@@ -617,9 +625,9 @@ def _run_mmbert_ood(
     c_r, c_m, c_c, c_s, c_i = _predict(chunk_rows_in, max_len=chunk_size + 8)
     chunk_elapsed_ms = (time.perf_counter() - t_c0) * 1000.0
 
-    c_r_probs = softmax(t_route.transform(c_r))
-    c_s_probs = softmax(t_sens.transform(np.stack([np.zeros_like(c_s), c_s], axis=1)))[:, 1]
-    c_i_probs = softmax(t_inj.transform(np.stack([np.zeros_like(c_i), c_i], axis=1)))[:, 1]
+    c_r_probs = t_route.transform(c_r)
+    c_s_probs = t_sens.transform(np.stack([np.zeros_like(c_s), c_s], axis=1))[:, 1]
+    c_i_probs = t_inj.transform(np.stack([np.zeros_like(c_i), c_i], axis=1))[:, 1]
 
     c_pred_routes: list[str] = []
     c_pred_sens: list[int] = []
@@ -643,7 +651,13 @@ def _run_mmbert_ood(
         agg_out = aggregate_chunk_outputs(per_chunk)
         dec = decide_three_way(row["text"], agg_out, cfg)
         c_pred_routes.append(dec.selected_route)
-        c_pred_sens.append(1 if dec.action == "block_cloud" else 0)
+        has_det = bool(detect_generic_sensitive_patterns(row["text"]))
+        is_sens_det = (
+            float(agg_out.is_sensitive_prob) >= cfg.sensitive_threshold
+            or agg_out.route == "local_private"
+            or has_det
+        )
+        c_pred_sens.append(1 if is_sens_det else 0)
         c_pred_inj.append(1 if dec.action == "reject_injection" else 0)
 
     chunk_res = _eval_ood_by_regime(ood_rows, c_pred_routes, c_pred_sens, c_pred_inj)
@@ -680,6 +694,7 @@ def _run_lora_sf_ood(
         torch.cuda.manual_seed_all(seed)
 
     tokenizer = AutoTokenizer.from_pretrained(llm_model_id, trust_remote_code=False)
+    tokenizer.padding_side = "right"
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token = tokenizer.eos_token
 
@@ -804,9 +819,10 @@ def _run_lora_sf_ood(
     ood_r, ood_m, ood_c, ood_s, ood_i = _predict(ood_rows, max_len=eval_max_len)
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
 
-    r_probs = softmax(t_route.transform(ood_r))
-    s_probs = softmax(t_sens.transform(np.stack([np.zeros_like(ood_s), ood_s], axis=1)))[:, 1]
-    i_probs = softmax(t_inj.transform(np.stack([np.zeros_like(ood_i), ood_i], axis=1)))[:, 1]
+    # TemperatureScaler.transform already returns post-softmax probabilities
+    r_probs = t_route.transform(ood_r)
+    s_probs = t_sens.transform(np.stack([np.zeros_like(ood_s), ood_s], axis=1))[:, 1]
+    i_probs = t_inj.transform(np.stack([np.zeros_like(ood_i), ood_i], axis=1))[:, 1]
 
     cfg = PolicyConfig()
     pred_routes: list[str] = []
@@ -828,7 +844,13 @@ def _run_lora_sf_ood(
             cfg,
         )
         pred_routes.append(dec.selected_route)
-        pred_sens.append(1 if dec.action == "block_cloud" else 0)
+        has_det = bool(detect_generic_sensitive_patterns(row["text"]))
+        is_sens_det = (
+            float(s_probs[k]) >= cfg.sensitive_threshold
+            or ROUTES[ri] == "local_private"
+            or has_det
+        )
+        pred_sens.append(1 if is_sens_det else 0)
         pred_inj.append(1 if dec.action == "reject_injection" else 0)
 
     res = _eval_ood_by_regime(ood_rows, pred_routes, pred_sens, pred_inj)

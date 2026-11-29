@@ -22,13 +22,13 @@ Laya System 1 replaces autoregressive LLM-based routing with a single forward pa
 
 ### Three-Way Decision Policy
 
-1. **`reject_injection`**: immediate rejection when `prompt_injection >= 0.50` or a deterministic injection guard fires.
-2. **`block_cloud`**: strict local confinement when `is_sensitive >= 0.55` or a generic deterministic secret/PII pattern matches.
-3. **`auto_accept` / `escalate`**: accept the predicted route when calibrated confidence `>= 0.72`; otherwise escalate to a higher-tier planner.
+1. **`reject_injection`**: immediate rejection when `prompt_injection >= 0.50` or the route head predicts `reject_injection` (fail-closed on `NaN`/`Inf`).
+2. **`block_cloud`**: strict local confinement when `is_sensitive >= 0.55`, the route head predicts `local_private`, or a generic deterministic secret/PII pattern matches (NFKC-normalized with invisible `Cf` characters stripped).
+3. **`auto_accept` / `escalate`**: accept the predicted route when calibrated confidence `>= 0.72`; otherwise escalate (malformed routes/confidences fail closed with `allow_cloud=False`).
 
-### Prefix-Cache Invariance
+### Turn-Entry Prefix-Cache Contract
 
-The router runs **exactly `1×` per new user turn** and **`0×` inside intra-turn tool-calling loops**, preserving 100% of KV-cache prefix hits across multi-step tool executions.
+The router runs **out-of-band `1×` at user-turn entry** and **`0×` on intra-turn system-prompt mutations**, keeping append-only decoder prefixes byte-stable (untrusted tool observations $o_k$ can be screened out-of-band pre-append without mutating the preceding prefix).
 
 ---
 
