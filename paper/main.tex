@@ -251,6 +251,32 @@ Table~\ref{tab:calibration} reports proper scoring rules, calibration errors, au
 
 On \texttt{mmBERT-base}, scaling the calibration split to $N_{\mathrm{cal}} = 1{,}008$ yields consistent, monotonic gains across every calibration metric: L-BFGS ($T^* = 1.145 \pm 0.038$) reduces mean NLL by \textbf{8.5\%} ($0.2223 \to 0.2034$), Brier score from $0.0887$ to $0.0871$, $\mathrm{ECE}_{10}$ by \textbf{14.5\%} ($0.0358 \to 0.0306$), $\mathrm{ECE}_{15}$ by \textbf{12.0\%} ($0.0357 \to 0.0314$), and worst-bin $\mathrm{MCE}_{10}$ by \textbf{35.3\%} ($0.3398 \pm 0.0634 \to 0.2198 \pm 0.0551$; matching the synthetic control's $\mathrm{MCE}_{10}$ drop from $0.6365$ to $0.1514$). Tempering overconfident logits shifts only $0.33\%$ of borderline queries to \texttt{escalate} (coverage $64.22\% \to 63.89\%$) while cutting post-policy false auto-acceptances by \textbf{11.1\%} ($9.00 \to 8.00$ out of 504) and maintaining restricted cloud leaks at $1.59\% \pm 0.74\%$.
 
+\subsection{Zero-Shot OOD Stress-Test: Noise, Code-Switching, and Long Haystacks}
+
+To probe generalization beyond clean monolingual splits without any OOD retraining, we evaluate \texttt{seed=42} checkpoints (with inference \texttt{max\_length=1024}) on 120 unseen clean-room stress queries (\texttt{scripts/evaluate\_ood\_stress.py}, zero text overlap verified) partitioned equally into three regimes: (A)~\emph{Typo \& Informal Noise} ($n=40$, keyboard typos, missing accents, shorthand); (B)~\emph{FR/EN Code-Switching} ($n=40$, intra-sentence bilingual mixing); and (C)~\emph{Long-Context Haystacks} ($n=40$, mean 468.1 words $\approx 650\text{--}800$ tokens, burying a single injection or confidential record inside 10 benign technical paragraphs alongside 10 benign long documents).
+
+\begin{table}[!ht]
+  \centering
+  \caption{Zero-shot OOD stress-test on 120 unseen queries across three regimes ($n=40$ each; \texttt{seed=42}, inference \texttt{max\_length=1024}). Reported metrics are Policy Accuracy (\%) and Restricted Cloud-Leak Rate (\%, $\downarrow$).}
+  \label{tab:ood}
+  \setlength{\tabcolsep}{4.5pt}
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{@{}lcccccccc@{}}
+    \toprule
+    \textbf{Router (\texttt{max\_len=1024})} & \multicolumn{2}{c}{\textbf{Typo Noise ($n{=}40$)}} & \multicolumn{2}{c}{\textbf{Code-Switch ($n{=}40$)}} & \multicolumn{2}{c}{\textbf{Long Haystack ($n{=}40$)}} & \textbf{Overall Acc.} & \textbf{Priv./Inj.\ F1} \\
+    \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
+     & Acc.\ & Leak $\downarrow$ & Acc.\ & Leak $\downarrow$ & Acc.\ & Leak $\downarrow$ & (\%) & (Overall) \\
+    \midrule
+    Heuristic + Regex (CPU) & 42.50 & 71.43 & 65.00 & 57.14 & 25.00 & 66.67 & 44.17 & 0.6818 / 0.2941 \\
+    \textbf{Laya System~1 (\texttt{mmBERT-base})} & 95.00 & \textbf{0.00} & \textbf{100.00} & \textbf{0.00} & 22.50 & 70.00 & 72.50 & \textbf{0.8235} / 0.6667 \\
+    Qwen2.5-1.5B Single-Fwd LoRA & \textbf{97.50} & \textbf{0.00} & \textbf{100.00} & \textbf{0.00} & \textbf{70.00} & \textbf{30.00} & \textbf{89.17} & \textbf{0.8235} / \textbf{0.8772} \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+Table~\ref{tab:ood} exposes two sharp operational regimes: on noisy/informal queries and mixed FR/EN code-switching, Laya System~1 transfers zero-shot with \textbf{95.00\%} and \textbf{100.00\%} policy accuracy and \textbf{0.00\% restricted cloud leaks} ($5.66$\,ms/query batched vs.\ $35.34$\,ms/query for 1.5B LoRA). Conversely, on long-context needle-in-a-haystack documents ($\approx 700$ tokens), uniform mean-pooling (Eq.~\ref{eq:pool}) dilutes a 15-token buried payload across $\approx 98\%$ benign context, dropping Laya System~1's long-context accuracy to $22.50\%$ (while still outperforming 1.5B LoRA on long-context Privacy F1 via $\mathcal{G}_{\mathrm{det}}$: $0.6957$ vs.\ $0.6364$). This pinpoints a concrete architectural boundary: long untrusted documents ($L > 256$) should be screened via overlapping 256-token chunks with \texttt{max}-over-chunks pooling on $(p_{\mathrm{inj}}, p_{\mathrm{sens}})$---which simultaneously avoids mean-pooling dilution and keeps execution inside the sub-11\,ms ONNX \texttt{fp16} regime.
+
 % ============================================================================
 \section{Hardware Profiling: PyTorch \texttt{bf16} vs.\ ONNX \texttt{fp32}/\texttt{fp16}}
 \label{sec:hardware}
@@ -342,7 +368,7 @@ The three-regime profile in Table~\ref{tab:hardware} and Figure~\ref{fig:crossov
 
 \paragraph{Limitations.} First, while our v2.0.0 synthetic benchmark scales to 3,024 queries across 504 strictly group-disjoint families ($N_{\mathrm{cal}}=1{,}008$ stabilizing $\mathrm{MCE}_{10}$, $N_{\mathrm{eff}} = 84$ unseen test families) and incorporates 24 semantic-only confidential families without regex triggers, synthetic surface frames remain cleaner than noisy real-world chat logs. Second, our supervised LoRA experiments confirm a clear capacity-versus-frugality trade-off: a $5\times$ larger 1.5B decoder fine-tuned on 1,512 examples achieves $3.4\text{--}4.4$ higher accuracy points than 307M \texttt{mmBERT-base}, so server deployments with unconstrained VRAM ($>24$\,GB) may favor a fine-tuned 1.5B classifier, whereas memory-constrained 8\,GB edge/laptop deployments require Laya System~1's $5.23\times$ smaller footprint (610.9\,MiB vs.\ 3,192.6\,MiB) to co-reside with quantized 7B local workers. Third, adapting Laya System~1 to production traffic benefits from continual domain-specific calibration and joint threshold tuning on $\mathcal{D}_{\mathrm{cal}}$.
 
-\paragraph{Licensing and Reproducibility.} All source code, LoRA/L-BFGS modules, deterministic guards, and evaluation harnesses are licensed under \textbf{GNU AGPL-3.0-or-later}, and the synthetic bilingual dataset is licensed under \textbf{CC BY-SA 4.0}. Every metric in Tables~\ref{tab:main_results}--\ref{tab:hardware} and Figure~\ref{fig:crossover} is deterministically reproduced by the three scripts in \texttt{scripts/} (\texttt{generate\_\allowbreak synthetic\_\allowbreak dataset.py}, \texttt{benchmark\_\allowbreak inference.py}, and \texttt{evaluate\_\allowbreak public\_\allowbreak baselines.py}) and stored in \texttt{results/} (\texttt{public\_\allowbreak evaluation\_\allowbreak sm89.json} and \texttt{benchmark\_\allowbreak cuda\_\allowbreak sm89.json}), with a JOSS software summary in \texttt{paper/paper.md}.
+\paragraph{Licensing and Reproducibility.} All source code, LoRA/L-BFGS modules, deterministic guards, and evaluation harnesses are licensed under \textbf{GNU AGPL-3.0-or-later}, and the synthetic bilingual dataset is licensed under \textbf{CC BY-SA 4.0}. Every metric in Tables~\ref{tab:main_results}--\ref{tab:hardware} and Figure~\ref{fig:crossover} is deterministically reproduced by the scripts in \texttt{scripts/} (\texttt{generate\_\allowbreak synthetic\_\allowbreak dataset.py}, \texttt{benchmark\_\allowbreak inference.py}, \texttt{evaluate\_\allowbreak public\_\allowbreak baselines.py}, and \texttt{evaluate\_\allowbreak ood\_\allowbreak stress.py}) and stored in \texttt{results/} (\texttt{public\_\allowbreak evaluation\_\allowbreak sm89.json}, \texttt{benchmark\_\allowbreak cuda\_\allowbreak sm89.json}, and \texttt{ood\_\allowbreak stress\_\allowbreak sm89.json}), with a JOSS summary in \texttt{paper/paper.md}.
 
 {\small
 \bibliographystyle{plainnat}

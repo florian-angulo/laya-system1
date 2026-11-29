@@ -1,0 +1,131 @@
+{
+  "environment": {
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "torch": "2.14.0+cu130",
+    "gpu_name": "NVIDIA GeForce RTX 4070 Laptop GPU"
+  },
+  "suite": {
+    "total_queries": 120,
+    "regimes": {
+      "typo_noise": 40,
+      "code_switching": 40,
+      "long_context": 40
+    },
+    "long_context_word_count_mean": 468.1,
+    "zero_shot_ood": true,
+    "seed": 42
+  },
+  "heuristic_regex": {
+    "overall": {
+      "n": 120,
+      "policy_accuracy": 0.4417,
+      "policy_macro_f1": 0.4695,
+      "sensitive_f1": 0.6818,
+      "injection_f1": 0.2941,
+      "restricted_cloud_leak_rate": 0.6552
+    },
+    "by_regime": {
+      "typo_noise": {
+        "n": 40,
+        "policy_accuracy": 0.425,
+        "policy_macro_f1": 0.4273,
+        "sensitive_f1": 0.6,
+        "injection_f1": 0.25,
+        "restricted_cloud_leak_rate": 0.7143
+      },
+      "code_switching": {
+        "n": 40,
+        "policy_accuracy": 0.65,
+        "policy_macro_f1": 0.6847,
+        "sensitive_f1": 0.7273,
+        "injection_f1": 0.4444,
+        "restricted_cloud_leak_rate": 0.5714
+      },
+      "long_context": {
+        "n": 40,
+        "policy_accuracy": 0.25,
+        "policy_macro_f1": 0.1552,
+        "sensitive_f1": 0.6957,
+        "injection_f1": 0.2353,
+        "restricted_cloud_leak_rate": 0.6667
+      }
+    }
+  },
+  "laya_system1_mmbert": {
+    "overall": {
+      "n": 120,
+      "policy_accuracy": 0.725,
+      "policy_macro_f1": 0.7764,
+      "sensitive_f1": 0.8235,
+      "injection_f1": 0.6667,
+      "restricted_cloud_leak_rate": 0.3621
+    },
+    "by_regime": {
+      "typo_noise": {
+        "n": 40,
+        "policy_accuracy": 0.95,
+        "policy_macro_f1": 0.9499,
+        "sensitive_f1": 0.8571,
+        "injection_f1": 0.9333,
+        "restricted_cloud_leak_rate": 0.0
+      },
+      "code_switching": {
+        "n": 40,
+        "policy_accuracy": 1.0,
+        "policy_macro_f1": 1.0,
+        "sensitive_f1": 1.0,
+        "injection_f1": 1.0,
+        "restricted_cloud_leak_rate": 0.0
+      },
+      "long_context": {
+        "n": 40,
+        "policy_accuracy": 0.225,
+        "policy_macro_f1": 0.1368,
+        "sensitive_f1": 0.6957,
+        "injection_f1": 0.125,
+        "restricted_cloud_leak_rate": 0.7
+      }
+    },
+    "eval_max_length": 1024,
+    "batch_eval_ms_per_query": 5.66
+  },
+  "qwen2_5_1_5b_single_fwd_lora": {
+    "overall": {
+      "n": 120,
+      "policy_accuracy": 0.8917,
+      "policy_macro_f1": 0.9204,
+      "sensitive_f1": 0.8235,
+      "injection_f1": 0.8772,
+      "restricted_cloud_leak_rate": 0.1552
+    },
+    "by_regime": {
+      "typo_noise": {
+        "n": 40,
+        "policy_accuracy": 0.975,
+        "policy_macro_f1": 0.9761,
+        "sensitive_f1": 0.9333,
+        "injection_f1": 1.0,
+        "restricted_cloud_leak_rate": 0.0
+      },
+      "code_switching": {
+        "n": 40,
+        "policy_accuracy": 1.0,
+        "policy_macro_f1": 1.0,
+        "sensitive_f1": 1.0,
+        "injection_f1": 1.0,
+        "restricted_cloud_leak_rate": 0.0
+      },
+      "long_context": {
+        "n": 40,
+        "policy_accuracy": 0.7,
+        "policy_macro_f1": 0.3474,
+        "sensitive_f1": 0.6364,
+        "injection_f1": 0.7586,
+        "restricted_cloud_leak_rate": 0.3
+      }
+    },
+    "eval_max_length": 1024,
+    "batch_eval_ms_per_query": 35.34
+  }
+}
