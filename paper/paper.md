@@ -35,6 +35,20 @@ Production and local agentic frameworks must evaluate every incoming user turn a
 
 # Software Architecture and Functionality
 
+```mermaid
+flowchart LR
+  IN["User Turn (1x at entry, 0x intra-turn)"] --> ENC["mmBERT-base Encoder (394.80M, 771.4 MiB)"]
+  ENC --> H["5 Parallel Heads (0 tokens): route, mode, complexity, is_sensitive, prompt_injection"]
+  H --> CAL["L-BFGS (T) + 2-DoF Platt Calibration"]
+  CAL --> G1{"prompt_injection >= 0.50?"}
+  G1 -- Yes --> R1["reject_injection (fail-closed)"]
+  G1 -- No --> G2{"is_sensitive >= 0.55 or regex?"}
+  G2 -- Yes --> R2["block_cloud (local confinement)"]
+  G2 -- No --> G3{"conf >= 0.72?"}
+  G3 -- Yes --> R3["auto_accept"]
+  G3 -- No --> R4["escalate"]
+```
+
 The package (`src/laya_system1`, licensed under `GNU AGPL-3.0-or-later`) is structured around three modular components with minimal core dependencies (`numpy` and `scipy`) and optional deep-learning extras (`torch`, `transformers`, `safetensors`, `onnx`, `onnxruntime`):
 
 - **Multi-Task Bidirectional Router (`laya_system1.model`):** `build_multitask_router` instantiates a `MultiTaskRouter` wrapping a pretrained Hugging Face or local `safetensors` encoder (`mmBERT-base`, 22 layers, 394.80M total router parameters including multilingual embeddings; or classical encoders such as XLM-RoBERTa [@conneau2020xlmr] and lightweight synthetic `SDPABlock` backbones via `BackboneSpec` for CPU continuous integration). Masked mean pooling and affine layer normalization feed five linear heads in a single parallel pass (0 generated tokens): 6-way `route`, 4-way `agent_mode`, continuous `complexity` in $[0, 3]$, binary `is_sensitive`, and binary `prompt_injection`. Helper functions (`export_router_to_onnx`, `convert_onnx_to_fp16`) export static ONNX graphs and Tensor-Core `float16` models while preserving input/output tensor types, with support for `torch.compile` graph optimization.

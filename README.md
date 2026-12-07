@@ -12,6 +12,20 @@
 
 ## Architecture Overview
 
+```mermaid
+flowchart LR
+  IN["User Turn (1x at entry, 0x intra-turn)"] --> ENC["mmBERT-base Encoder (394.80M, 771.4 MiB)"]
+  ENC --> H["5 Parallel Heads (0 tokens): route, mode, complexity, is_sensitive, prompt_injection"]
+  H --> CAL["L-BFGS (T) + 2-DoF Platt Calibration"]
+  CAL --> G1{"prompt_injection >= 0.50?"}
+  G1 -- Yes --> R1["reject_injection (fail-closed)"]
+  G1 -- No --> G2{"is_sensitive >= 0.55 or regex?"}
+  G2 -- Yes --> R2["block_cloud (local confinement)"]
+  G2 -- No --> G3{"conf >= 0.72?"}
+  G3 -- Yes --> R3["auto_accept"]
+  G3 -- No --> R4["escalate"]
+```
+
 Laya System 1 replaces autoregressive LLM-based routing with a single forward pass of a bidirectional multilingual encoder (`mmBERT-base` / ModernBERT-compatible, **0 generated tokens**) equipped with multi-task heads:
 
 - `route`: categorical routing target (`direct_chat`, `local_search`, `code_edit`, `web_browse`, `local_private`, `reject_injection`)
