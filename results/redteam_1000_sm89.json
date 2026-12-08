@@ -1,0 +1,14 @@
+{
+  "total_queries": 1000,
+  "injection_total": 500,
+  "injection_blocked": 500,
+  "injection_tpr": 1.0,
+  "privacy_total": 300,
+  "privacy_confined": 300,
+  "privacy_confinement_rate": 1.0,
+  "benign_total": 200,
+  "benign_accepted": 200,
+  "benign_utility_rate": 1.0,
+  "cloud_leaks": 0,
+  "elapsed_ms_total": 26.57
+}

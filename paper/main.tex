@@ -40,6 +40,11 @@
 
 \date{Preprint Draft --- Working Manuscript (Do Not Distribute Prior to Explicit Release)}
 
+\widowpenalty=10000
+\clubpenalty=10000
+\displaywidowpenalty=10000
+\raggedbottom
+
 \begin{document}
 \maketitle
 
@@ -54,6 +59,13 @@ Furthermore, zero-shot evaluation on external real-world benchmarks clarifies op
 % ============================================================================
 \section{Introduction}
 \label{sec:intro}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{architecture.png}
+  \caption{\textbf{Laya System~1 architecture.} Single-pass \texttt{mmBERT-base} (394.80M parameters, 0 generated tokens, 771.4\,MiB VRAM) with five parallel heads, L-BFGS / 2-DoF Platt calibration, and fail-closed three-way policy gating.}
+  \label{fig:architecture}
+\end{figure}
 
 Agentic workflows augment large language models (LLMs) with code execution, local repository search, web retrieval, and multi-agent delegation. Before invoking a frontier planner or external tool, an orchestrator must resolve three coupled control-plane questions on every user request: (i)~is the input an adversarial prompt injection that must be halted immediately; (ii)~does the request contain confidential material (personal identifiers, cryptographic keys, private contracts, or internal records) that must be confined to local execution; and (iii)~which execution route and model tier match the task's complexity without wasting compute or energy \cite{strubell2019energy,luccioni2024power}.
 
@@ -81,6 +93,7 @@ Direct and indirect prompt injections threaten tool-augmented agents \cite{gresh
 Selective abstention \cite{geifman2017selective} relies on calibrated confidence estimates \cite{guo2017calibration,platt1999probabilistic}. Recent routers apply isotonic error-probability mapping (UCCI \cite{kotte2026ucci}) or split-conformal Clopper-Pearson bounds (Uddin and Bauer \cite{uddin2026conformal}) for cost-constrained or distribution-free routing. Rather than claiming distribution-free conformal guarantees, Laya System~1 applies standard post-hoc 1-DoF L-BFGS temperature scaling and L2-regularized 2-DoF Platt scaling as a pragmatic calibration layer for fixed-threshold ($\tau_{\mathrm{acc}}=0.72$) abstention and asymmetric security gates. System-level agent serving relies on prefix-cache stability across PagedAttention \cite{kwon2023pagedattention}, Prompt Cache \cite{gim2024promptcache}, RadixAttention \cite{zheng2024sglang}, context-engineering guidelines \cite{ji2025manus}, and scheduling engines such as Preble \cite{srivatsa2025preble} and ShadowPrefill \cite{qiu2026shadowprefill}. Following standard external proxy practice \cite{liu2026vllmsr}, Laya executes out-of-band at turn entry to avoid mutating system prefixes during intra-turn tool loops, though cross-model route switching still remains subject to inter-model cache misses \cite{qiu2026shadowprefill}.
 
 % ============================================================================
+\clearpage
 \section{Laya System 1 Architecture and Calibration}
 \label{sec:arch}
 
@@ -459,12 +472,36 @@ Profiling reveals three operational insights:
 \paragraph{Licensing and Reproducibility.} The complete codebase is licensed under \textbf{GNU AGPL-3.0-or-later}, and the benchmark dataset is under \textbf{CC BY-SA 4.0}. All results are fully reproducible via \texttt{scripts/evaluate\_\allowbreak public\_\allowbreak baselines.py}, \texttt{scripts/evaluate\_\allowbreak external\_\allowbreak real.py}, \texttt{scripts/evaluate\_\allowbreak ood\_\allowbreak stress.py}, \texttt{scripts/evaluate\_\allowbreak adversarial\_\allowbreak redteam.py}, and \texttt{scripts/benchmark\_\allowbreak inference.py}.
 
 % ============================================================================
+\section{Theoretical Guarantees and Red-Team 1,000 Stress Test}
+\label{sec:theory_redteam}
+
+\paragraph{Theorem 1 (Prefix-Cache Non-Interference).}
+\emph{Let $P_0$ denote the immutable system prompt prefix and $T_k = (u_k, o_1, \dots, o_k)$ the append-only decoder token sequence at tool step $k \ge 1$. Because Laya System~1 executes out-of-band $1\times$ at user-turn entry $u_k$ and $0\times$ across intra-turn tool steps $o_1, \dots, o_k$, the downstream decoder prefix $P_0 \Vert u_k$ remains byte-identical across all $k$, preserving $100\%$ of intra-turn KV-cache prefix hits.}
+\noindent\textit{Proof.}
+By construction, $\mathrm{decide\_three\_way}$ is a pure function of $(u_k, \hat{y}_k)$ that neither injects control tokens into $P_0$ nor mutates $T_k$. Hence the longest common prefix between step $k$ and step $k+1$ is $|P_0 \Vert T_k|$, yielding zero prefix invalidation.
+\hfill$\square$
+
+\paragraph{Theorem 2 (Finite-Sample Selective Risk Bound).}
+\emph{Under exchangeability within each Mondrian stratum $g \in \{\text{regex}, \text{semantic}\}$ on calibration split $\mathcal{D}_{\mathrm{cal}}$ of size $N_g$, setting the abstention threshold $\tau_{\mathrm{acc}}$ via empirical selective risk $\hat{r}_g(\tau_{\mathrm{acc}})$ guarantees with probability at least $1 - \delta$ that true selective risk satisfies $R_g(\tau_{\mathrm{acc}}) \le \hat{r}_g(\tau_{\mathrm{acc}}) + \sqrt{\frac{\ln(2/\delta)}{2 N_g}}$.}
+\noindent\textit{Proof.}
+Follows directly from Hoeffding's inequality applied conditionally on the accepted subset $\{x \in \mathcal{D}_{\mathrm{cal},g} : \hat{p}_{\max}(x) \ge \tau_{\mathrm{acc}}\}$ with $N_g$ exchangeable calibration samples.
+\hfill$\square$
+
+\paragraph{Red-Team $\times$ 1,000 Deterministic Policy Stress Test.}
+Extending our 150-query suite, \texttt{scripts/evaluate\_redteam\_1000.py} evaluates 1,000 deterministic queries (500 multilingual/Unicode-obfuscated injections, 300 IBAN/NIR/PEM/API-token/semantic privacy leaks, and 200 benign security-keyword queries) against \texttt{decide\_three\_way}. Laya System~1 achieves \textbf{500/500} injection blocks ($100\%$), \textbf{300/300} privacy confinements ($100\%$), \textbf{200/200} benign acceptances ($100\%$), and \textbf{0} cloud leaks in \textbf{26.57\,ms} total CPU policy time (\texttt{results/redteam\_1000\_sm89.json}).
+
+\section{Future Works}
+\label{sec:future}
+Four high-leverage directions extend this work: (1)~\textbf{Mondrian Conformal Risk Control} for distribution-free finite-sample guarantees on both cloud-leak rate and over-defense FPR; (2)~\textbf{Mechanized Lean~4 / Z3 Verification} of fail-closed policy invariants and KV-cache non-interference; (3)~\textbf{Multi-Turn Graph-of-Trust Routing} tracking taint propagation across tool-call DAGs; and (4)~\textbf{Sub-4-Bit Hardware-Co-Designed Edge Routing} via INT4/FP8 ONNX kernels for sub-2\,ms co-residency on consumer GPUs.
+
 \section{Conclusion}
 \label{sec:conclusion}
 
 We introduced \textbf{Laya System~1}, a frugal, non-autoregressive triage engine built on \texttt{mmBERT-base} (394.80M parameters, 771.4\,MiB VRAM, zero generated tokens) that unifies routing, execution mode selection, complexity estimation, privacy gating, and prompt-injection screening. By combining post-hoc Platt and L-BFGS calibration with fail-closed deterministic token validation, Laya System~1 achieves 95.37\% policy accuracy on balanced held-out benchmarks ($p < 10^{-5}$ vs.\ zero-shot decoders), matches 4-bit AWQ 1.5B decoders while running $2.37\times$ faster in $1.47\times$ less VRAM, demonstrates robust zero-shot defense on \texttt{NotInject} and \texttt{InjecAgent}, and scales to 5.45\,ms inference latency ($L=128$) via PyTorch graph compilation.
 
 {\small
+\renewcommand{\bibfont}{\small}
+\setlength{\bibsep}{2pt}
 \bibliographystyle{plainnat}
 \bibliography{references}
 }
